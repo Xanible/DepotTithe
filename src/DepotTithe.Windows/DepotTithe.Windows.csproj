@@ -1,0 +1,12 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DepotTithe.Core\DepotTithe.Core.csproj" />
+    <InternalsVisibleTo Include="DepotTithe.Windows.Tests" />
+  </ItemGroup>
+
+</Project>
