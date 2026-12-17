@@ -28,9 +28,12 @@ public sealed class WindowsCompressionIntegrationTests
         Assert.True(report.HardLinkCreated);
         Assert.True(report.RestrictedAclApplied);
         Assert.True(report.JunctionExternalSentinelUntouched);
+        Assert.True(report.DirectorySymlinkExternalSentinelUntouched);
         Assert.True(report.SymlinkExternalSentinelUntouched);
         Assert.True(report.HardLinksUntouched);
-        Assert.True(report.RestrictedFileFailedSafely);
+        Assert.True(report.LockedFileFailedSafely);
+        Assert.True(report.RestrictedFileBehaviorVerified);
+        Assert.True(report.ReadOnlyFileCompressedAndRestored);
 
         // Verify WOF state is NOT inferred from classic FILE_ATTRIBUTE_COMPRESSED
         FileVerificationRecord repText = Assert.Single(report.FileVerifications, v => v.RelativePath.EndsWith("repetitive_text.txt", StringComparison.OrdinalIgnoreCase));

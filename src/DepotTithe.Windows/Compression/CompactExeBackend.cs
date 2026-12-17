@@ -6,7 +6,7 @@ using DepotTithe.Windows.Storage;
 
 namespace DepotTithe.Windows.Compression;
 
-public sealed class CompactExeBackend
+public sealed class CompactExeBackend : ICompressionBackend
 {
     private readonly WindowsFileInspector _inspector;
 
@@ -14,6 +14,8 @@ public sealed class CompactExeBackend
     {
         _inspector = inspector ?? new WindowsFileInspector();
     }
+
+    public CompressionBackendKind BackendKind => CompressionBackendKind.CompactExe;
 
     public string CompactExecutablePath { get; } = Path.Combine(Environment.SystemDirectory, "compact.exe");
 
@@ -114,6 +116,32 @@ public sealed class CompactExeBackend
             IncludeHiddenAndSystem: true,
             IgnoreErrors: false);
 
+        DirectoryInspectionSummary inspection = _inspector.InspectDirectory(normalizedRoot, cancellationToken);
+        return await ExecuteOnValidatedFilesAsync(
+            normalizedRoot,
+            inspection.Files,
+            inspection.SkippedEntries,
+            operation,
+            effectiveOptions,
+            progress: null,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<CompactBatchResult> ExecuteOnValidatedFilesAsync(
+        string approvedRoot,
+        IReadOnlyList<FileStorageSnapshot> targetFiles,
+        IReadOnlyList<SkippedEntry> skippedEntries,
+        CompactOperationKind operation,
+        CompactExecutionOptions options,
+        IProgress<CompressionProgressUpdate>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsCompactExecutableAvailable())
+        {
+            throw new FileNotFoundException("Windows compact.exe was not found in System32.", CompactExecutablePath);
+        }
+
+        string normalizedRoot = PathSafety.NormalizePath(approvedRoot);
         VolumeStorageInfo? volBefore = _inspector.InspectVolume(normalizedRoot);
         if (volBefore is null || !volBefore.IsNtfs || !volBefore.SupportsFileCompression)
         {
@@ -122,10 +150,10 @@ public sealed class CompactExeBackend
         }
 
         Stopwatch totalWatch = Stopwatch.StartNew();
-        DirectoryInspectionSummary inspection = _inspector.InspectDirectory(normalizedRoot, cancellationToken);
-        List<CompactFileResult> results = new(inspection.Files.Count);
+        List<CompactFileResult> results = new(targetFiles.Count);
+        int completed = 0;
 
-        foreach (FileStorageSnapshot before in inspection.Files)
+        foreach (FileStorageSnapshot before in targetFiles)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -143,6 +171,8 @@ public sealed class CompactExeBackend
                     StandardOutput: string.Empty,
                     StandardError: string.Empty,
                     ErrorMessage: "File path failed root containment check before execution."));
+                completed++;
+                progress?.Report(new CompressionProgressUpdate(completed, targetFiles.Count, before.RelativePath, false));
                 continue;
             }
 
@@ -150,10 +180,12 @@ public sealed class CompactExeBackend
                 before,
                 normalizedRoot,
                 operation,
-                effectiveOptions,
+                options,
                 cancellationToken).ConfigureAwait(false);
 
             results.Add(fileResult);
+            completed++;
+            progress?.Report(new CompressionProgressUpdate(completed, targetFiles.Count, before.RelativePath, fileResult.Succeeded));
         }
 
         totalWatch.Stop();
@@ -162,11 +194,11 @@ public sealed class CompactExeBackend
         return new CompactBatchResult(
             ApprovedRoot: normalizedRoot,
             Operation: operation,
-            Algorithm: effectiveOptions.Algorithm,
-            Force: effectiveOptions.Force,
+            Algorithm: options.Algorithm,
+            Force: options.Force,
             TotalDuration: totalWatch.Elapsed,
             FileResults: results,
-            SkippedEntries: inspection.SkippedEntries,
+            SkippedEntries: skippedEntries,
             VolumeFreeBytesBefore: volBefore.FreeBytes,
             VolumeFreeBytesAfter: volAfter?.FreeBytes);
     }

@@ -8,12 +8,46 @@ public enum CompactOperationKind
     Decompress = 1,
 }
 
+public enum CompressionBackendKind
+{
+    CompactExe = 0,
+    WofNative = 1,
+}
+
 public sealed record CompactExecutionOptions(
     WofCompressionAlgorithm Algorithm = WofCompressionAlgorithm.Lzx,
     bool Force = false,
     bool IncludeHiddenAndSystem = true,
     bool IgnoreErrors = true,
-    TimeSpan? PerFileTimeout = null);
+    TimeSpan? PerFileTimeout = null,
+    int MaxConcurrency = 1);
+
+public sealed record CompressionProgressUpdate(
+    int CompletedFiles,
+    int TotalFiles,
+    string CurrentRelativePath,
+    bool LastSucceeded);
+
+public interface ICompressionBackend
+{
+    CompressionBackendKind BackendKind { get; }
+
+    Task<CompactFileResult> ExecuteSingleValidatedFileAsync(
+        FileStorageSnapshot before,
+        string approvedRoot,
+        CompactOperationKind operation,
+        CompactExecutionOptions options,
+        CancellationToken cancellationToken = default);
+
+    Task<CompactBatchResult> ExecuteOnValidatedFilesAsync(
+        string approvedRoot,
+        IReadOnlyList<FileStorageSnapshot> targetFiles,
+        IReadOnlyList<SkippedEntry> skippedEntries,
+        CompactOperationKind operation,
+        CompactExecutionOptions options,
+        IProgress<CompressionProgressUpdate>? progress = null,
+        CancellationToken cancellationToken = default);
+}
 
 public sealed record CompactFileResult(
     string FullPath,

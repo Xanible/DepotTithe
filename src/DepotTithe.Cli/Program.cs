@@ -3,9 +3,12 @@ using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DepotTithe.Core.Compression;
+using DepotTithe.Core.Operations;
 using DepotTithe.Core.Steam;
 using DepotTithe.Core.Storage;
 using DepotTithe.Windows.Compression;
+using DepotTithe.Windows.Safety;
 using DepotTithe.Windows.Steam;
 using DepotTithe.Windows.Storage;
 using DepotTithe.Windows.Validation;
@@ -32,6 +35,13 @@ internal static class Program
         string[] rest = args[1..];
         bool jsonOutput = HasFlag(rest, "--json");
 
+        using CancellationTokenSource cts = new();
+        Console.CancelKeyPress += (_, e) =>
+        {
+            e.Cancel = true;
+            cts.Cancel();
+        };
+
         try
         {
             return command switch
@@ -39,9 +49,19 @@ internal static class Program
                 "doctor" => RunDoctor(jsonOutput),
                 "scan" => RunScan(rest, jsonOutput),
                 "info" => RunInfo(rest, jsonOutput),
-                "self-test" => await RunSelfTestAsync(rest, jsonOutput).ConfigureAwait(false),
+                "plan" => RunPlan(rest, jsonOutput, cts.Token),
+                "compress" => await RunMutatingOperationAsync(rest, CompactOperationKind.Compress, jsonOutput, cts.Token).ConfigureAwait(false),
+                "restore" => await RunMutatingOperationAsync(rest, CompactOperationKind.Decompress, jsonOutput, cts.Token).ConfigureAwait(false),
+                "history" => await RunHistoryAsync(rest, jsonOutput, cts.Token).ConfigureAwait(false),
+                "self-test" => await RunSelfTestAsync(rest, jsonOutput, cts.Token).ConfigureAwait(false),
+                "benchmark" => await RunBenchmarkAsync(rest, jsonOutput, cts.Token).ConfigureAwait(false),
                 _ => UnknownCommand(command),
             };
+        }
+        catch (OperationCanceledException)
+        {
+            Console.Error.WriteLine("Operation cancelled by user.");
+            return 130;
         }
         catch (Exception ex)
         {
@@ -64,12 +84,7 @@ internal static class Program
         List<VolumeStorageInfo> volumes = [];
         foreach (DriveInfo drive in DriveInfo.GetDrives())
         {
-            if (drive.DriveType is not (DriveType.Fixed or DriveType.Removable))
-            {
-                continue;
-            }
-
-            if (!drive.IsReady)
+            if (drive.DriveType is not (DriveType.Fixed or DriveType.Removable) || !drive.IsReady)
             {
                 continue;
             }
@@ -94,6 +109,7 @@ internal static class Program
             CompactExecutableAvailable = compactAvailable,
             WofApiAvailable = wofAvailable,
             WofApiDetail = wofDetail,
+            DefaultAuditLogPath = AuditLogStore.GetDefaultAuditLogPath(),
             Volumes = volumes,
             SteamInstallationsFound = steamReport.Installations.Count,
             SteamLibrariesFound = steamReport.Libraries.Count,
@@ -115,6 +131,7 @@ internal static class Program
         Console.WriteLine($"Process Elevation:  {(isElevated ? "Elevated (Administrator)" : "Standard User (Non-Elevated)")}");
         Console.WriteLine($"compact.exe:        {(compactAvailable ? "OK" : "MISSING")} ({backend.CompactExecutablePath})");
         Console.WriteLine($"WOF API:            {(wofAvailable ? "OK" : "UNAVAILABLE")} ({wofDetail})");
+        Console.WriteLine($"Local Audit Log:    {report.DefaultAuditLogPath}");
         Console.WriteLine();
         Console.WriteLine("Local Volumes:");
         foreach (VolumeStorageInfo vol in volumes)
@@ -201,9 +218,7 @@ internal static class Program
 
     private static int RunInfo(string[] args, bool jsonOutput)
     {
-        string? appIdRaw = args.FirstOrDefault(a => !a.StartsWith('-'));
-        if (string.IsNullOrWhiteSpace(appIdRaw) ||
-            !uint.TryParse(appIdRaw, NumberStyles.None, CultureInfo.InvariantCulture, out uint appId))
+        if (!TryParsePositionalAppId(args, out uint appId))
         {
             Console.Error.WriteLine("Usage: depottithe info <appid> [--steam-root <path>] [--no-storage-scan] [--json]");
             return 2;
@@ -327,7 +342,197 @@ internal static class Program
         return 0;
     }
 
-    private static async Task<int> RunSelfTestAsync(string[] args, bool jsonOutput)
+    private static int RunPlan(string[] args, bool jsonOutput, CancellationToken cancellationToken)
+    {
+        if (!TryParsePositionalAppId(args, out uint appId))
+        {
+            Console.Error.WriteLine("Usage: depottithe plan <appid> [--operation compress|restore] [--algorithm LZX|XPRESS4K|XPRESS8K|XPRESS16K] [--backend wof|compact] [--force] [--skip-incompressible-ext] [--library <path>] [--steam-root <path>] [--json]");
+            return 2;
+        }
+
+        string? opRaw = GetOptionValue(args, "--operation");
+        CompactOperationKind operation = string.Equals(opRaw, "restore", StringComparison.OrdinalIgnoreCase) ||
+                                         string.Equals(opRaw, "decompress", StringComparison.OrdinalIgnoreCase)
+            ? CompactOperationKind.Decompress
+            : CompactOperationKind.Compress;
+
+        GameOperationOptions options = ParseOperationOptions(args, operation);
+        GameCompressionCoordinator coordinator = CreateCoordinator(auditLogPath: null);
+        GameOperationPlan plan = coordinator.CreatePlan(appId, options, cancellationToken);
+
+        if (jsonOutput)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(SerializePlanSummary(plan), JsonOptions));
+            return plan.CanProceed ? 0 : 1;
+        }
+
+        PrintPlan(plan);
+        return plan.CanProceed ? 0 : 1;
+    }
+
+    private static async Task<int> RunMutatingOperationAsync(
+        string[] args,
+        CompactOperationKind operation,
+        bool jsonOutput,
+        CancellationToken cancellationToken)
+    {
+        string verb = operation == CompactOperationKind.Compress ? "compress" : "restore";
+        if (!TryParsePositionalAppId(args, out uint appId))
+        {
+            Console.Error.WriteLine($"Usage: depottithe {verb} <appid> --confirm [--algorithm LZX|XPRESS4K|XPRESS8K|XPRESS16K] [--backend wof|compact] [--force] [--skip-incompressible-ext] [--concurrency <n>] [--library <path>] [--steam-root <path>] [--audit-log <path>] [--json]");
+            return 2;
+        }
+
+        bool confirmed = HasFlag(args, "--confirm");
+        string? auditLogPath = GetOptionValue(args, "--audit-log");
+        GameOperationOptions options = ParseOperationOptions(args, operation);
+        GameCompressionCoordinator coordinator = CreateCoordinator(auditLogPath);
+
+        IProgress<CompressionProgressUpdate>? progress = null;
+        if (!jsonOutput)
+        {
+            int lastPercent = -1;
+            progress = new Progress<CompressionProgressUpdate>(update =>
+            {
+                if (update.TotalFiles <= 0)
+                {
+                    return;
+                }
+
+                int pct = (int)(update.CompletedFiles * 100L / update.TotalFiles);
+                if (pct != lastPercent && (pct % 10 == 0 || update.CompletedFiles == update.TotalFiles))
+                {
+                    lastPercent = pct;
+                    Console.WriteLine($"  Progress: {update.CompletedFiles:N0}/{update.TotalFiles:N0} ({pct}%) — {Truncate(update.CurrentRelativePath, 56)}");
+                }
+            });
+        }
+
+        GameOperationResult result = await coordinator.ExecuteAsync(
+            appId,
+            options,
+            explicitOperatorConfirmed: confirmed,
+            progress: progress,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+
+        if (jsonOutput)
+        {
+            var payload = new
+            {
+                result.OperationId,
+                result.StartedUtc,
+                result.CompletedUtc,
+                DurationMs = (long)result.Duration.TotalMilliseconds,
+                result.Executed,
+                result.BlockedReason,
+                Plan = SerializePlanSummary(result.Plan),
+                BatchSummary = result.BatchResult is null
+                    ? null
+                    : new
+                    {
+                        result.BatchResult.SucceededCount,
+                        result.BatchResult.FailedCount,
+                        result.BatchResult.SkippedCount,
+                        TotalDurationMs = (long)result.BatchResult.TotalDuration.TotalMilliseconds,
+                        ErrorSamples = result.BatchResult.FileResults
+                            .Where(r => !r.Succeeded)
+                            .Take(10)
+                            .Select(r => new { r.RelativePath, r.ExitCode, r.ErrorMessage }),
+                    },
+                result.AfterLogicalBytes,
+                result.AfterCompressedBytes,
+                result.AfterAllocationBytes,
+                result.BytesSavedCompressedApi,
+                result.BytesSavedAllocation,
+                result.AuditLogPath,
+            };
+
+            Console.WriteLine(JsonSerializer.Serialize(payload, JsonOptions));
+            return result.Executed && (result.BatchResult?.FailedCount ?? 0) == 0 ? 0 : 1;
+        }
+
+        if (!result.Executed)
+        {
+            PrintPlan(result.Plan);
+            Console.WriteLine();
+            Console.Error.WriteLine($"EXECUTION REFUSED: {result.BlockedReason}");
+            if (!confirmed && result.Plan.CanProceed)
+            {
+                Console.WriteLine($"To execute this plan, re-run with --confirm: depottithe {verb} {appId} --confirm");
+            }
+
+            return 1;
+        }
+
+        Console.WriteLine();
+        Console.WriteLine($"DepotTithe {operation} Completed — {result.Plan.Game?.Name} (AppID {appId})");
+        Console.WriteLine("=====================================================================");
+        Console.WriteLine($"Operation ID:           {result.OperationId}");
+        Console.WriteLine($"Backend / Algorithm:    {result.Plan.Backend} / {result.Plan.Algorithm} (Force={result.Plan.Force})");
+        Console.WriteLine($"Duration:               {result.Duration.TotalSeconds:F2} s");
+        Console.WriteLine($"Files Processed:        OK={result.BatchResult?.SucceededCount ?? 0:N0}, Failed={result.BatchResult?.FailedCount ?? 0:N0}, Skipped(Safety)={result.Plan.SkippedBySafetyCount:N0}, Excluded(Ext)={result.Plan.ExcludedByExtensionCount:N0}");
+        Console.WriteLine($"Logical Size:           {FormatBytes(result.AfterLogicalBytes)} ({result.AfterLogicalBytes:N0} B)");
+        Console.WriteLine($"Compressed Size (API):  {FormatBytes(result.Plan.CurrentCompressedBytes)} -> {FormatBytes(result.AfterCompressedBytes)} (Delta: {FormatSignedBytes(-result.BytesSavedCompressedApi)})");
+        Console.WriteLine($"Stream Allocation:      {FormatBytes(result.Plan.CurrentAllocationBytes)} -> {FormatBytes(result.AfterAllocationBytes)} (Delta: {FormatSignedBytes(-result.BytesSavedAllocation)})");
+        Console.WriteLine($"Audit Log:              {result.AuditLogPath}");
+
+        if (result.BatchResult is not null && result.BatchResult.FailedCount > 0)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Sample Failures (up to 10):");
+            foreach (CompactFileResult fail in result.BatchResult.FileResults.Where(r => !r.Succeeded).Take(10))
+            {
+                Console.WriteLine($"  - {fail.RelativePath}: {fail.ErrorMessage}");
+            }
+        }
+
+        return (result.BatchResult?.FailedCount ?? 0) == 0 ? 0 : 1;
+    }
+
+    private static async Task<int> RunHistoryAsync(string[] args, bool jsonOutput, CancellationToken cancellationToken)
+    {
+        string? auditLogPath = GetOptionValue(args, "--audit-log");
+        string? appIdRaw = GetOptionValue(args, "--appid");
+        string? limitRaw = GetOptionValue(args, "--limit");
+
+        uint? filterAppId = uint.TryParse(appIdRaw, NumberStyles.None, CultureInfo.InvariantCulture, out uint parsedAppId)
+            ? parsedAppId
+            : null;
+        int limit = int.TryParse(limitRaw, NumberStyles.None, CultureInfo.InvariantCulture, out int parsedLimit) && parsedLimit > 0
+            ? parsedLimit
+            : 25;
+
+        AuditLogStore store = new(auditLogPath);
+        IReadOnlyList<AuditLogRecord> records = await store.ReadRecentAsync(limit, filterAppId, cancellationToken).ConfigureAwait(false);
+
+        if (jsonOutput)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(new { store.LogFilePath, Count = records.Count, Records = records }, JsonOptions));
+            return 0;
+        }
+
+        Console.WriteLine($"DepotTithe Local Audit History ({store.LogFilePath})");
+        Console.WriteLine("=====================================================================");
+        if (records.Count == 0)
+        {
+            Console.WriteLine("No audit records found.");
+            return 0;
+        }
+
+        Console.WriteLine($"  {"Timestamp (UTC)",-20} {"Op",-10} {"AppID",-9} {"Backend",-10} {"OK/Fail",-9} {"Before -> After",24}  Game");
+        Console.WriteLine($"  {new string('-', 20)} {new string('-', 10)} {new string('-', 9)} {new string('-', 10)} {new string('-', 9)} {new string('-', 24)}  {new string('-', 24)}");
+
+        foreach (AuditLogRecord rec in records)
+        {
+            string beforeAfter = $"{FormatBytes(rec.CompressedBytesBefore)} -> {FormatBytes(rec.CompressedBytesAfter)}";
+            Console.WriteLine(
+                $"  {rec.TimestampUtc:yyyy-MM-dd HH:mm:ss}Z {rec.Operation,-10} {rec.AppId,-9} {rec.Backend,-10} {rec.SucceededFiles}/{rec.FailedFiles,-6} {beforeAfter,24}  {rec.GameName}");
+        }
+
+        return 0;
+    }
+
+    private static async Task<int> RunSelfTestAsync(string[] args, bool jsonOutput, CancellationToken cancellationToken)
     {
         string? workDir = GetOptionValue(args, "--work-dir");
         bool keepArtifacts = HasFlag(args, "--keep-artifacts");
@@ -336,7 +541,6 @@ internal static class Program
         WindowsSteamEnvironmentReader steamReader = new(inspector);
         SteamDiscoveryService steamService = new(steamReader);
 
-        // Protect all discovered Steam roots & libraries so self-test can NEVER overlap them.
         SteamDiscoveryReport steamReport = steamService.Discover();
         List<string> protectedRoots =
         [
@@ -345,7 +549,7 @@ internal static class Program
         ];
 
         CompressionValidationRunner runner = new(inspector, new CompactExeBackend(inspector));
-        SelfTestReport report = await runner.RunSelfTestAsync(workDir, keepArtifacts, protectedRoots).ConfigureAwait(false);
+        SelfTestReport report = await runner.RunSelfTestAsync(workDir, keepArtifacts, protectedRoots, cancellationToken).ConfigureAwait(false);
 
         if (jsonOutput)
         {
@@ -356,11 +560,12 @@ internal static class Program
         Console.WriteLine("DepotTithe DT-001 Self-Test (Disposable NTFS Corpus)");
         Console.WriteLine("====================================================");
         Console.WriteLine($"Workspace:          {report.WorkspaceRoot} (Retained={report.ArtifactsRetained})");
+        Console.WriteLine($"Process Elevation:  {(report.IsElevatedProcess ? "Elevated (Administrator)" : "Standard User (Non-Elevated)")}");
         Console.WriteLine($"Volume:             {report.Volume?.RootPath} ({report.Volume?.FileSystemName}, Cluster={report.Volume?.ClusterSizeBytes}B)");
-        Console.WriteLine($"Fixtures:           Junction={report.JunctionCreated}, FileSymlink={report.FileSymlinkCreated}, HardLink={report.HardLinkCreated}, DenyWriteACL={report.RestrictedAclApplied}");
-        if (!string.IsNullOrWhiteSpace(report.FileSymlinkNote))
+        Console.WriteLine($"Fixtures:           Junction={report.JunctionCreated}, DirSymlink={report.DirectorySymlinkCreated}, FileSymlink={report.FileSymlinkCreated}, HardLink={report.HardLinkCreated}, DenyWriteACL={report.RestrictedAclApplied}");
+        if (!string.IsNullOrWhiteSpace(report.SymlinkNote))
         {
-            Console.WriteLine($"Symlink Note:       {report.FileSymlinkNote}");
+            Console.WriteLine($"Symlink Note:       {report.SymlinkNote}");
         }
 
         Console.WriteLine();
@@ -400,9 +605,12 @@ internal static class Program
         Console.WriteLine("Safety & Integrity Checks:");
         Console.WriteLine($"  All Readable SHA-256 Verified:     {report.AllReadableHashesVerified}");
         Console.WriteLine($"  Junction Sentinel Untouched:       {report.JunctionExternalSentinelUntouched}");
-        Console.WriteLine($"  Symlink Sentinel Untouched:        {report.SymlinkExternalSentinelUntouched}");
+        Console.WriteLine($"  Dir Symlink Sentinel Untouched:    {report.DirectorySymlinkExternalSentinelUntouched}");
+        Console.WriteLine($"  File Symlink Sentinel Untouched:   {report.SymlinkExternalSentinelUntouched}");
         Console.WriteLine($"  Hardlinks Skipped & Untouched:     {report.HardLinksUntouched}");
-        Console.WriteLine($"  Restricted File Failed Safely:     {report.RestrictedFileFailedSafely}");
+        Console.WriteLine($"  Read-Only File Compressed/Restored:{report.ReadOnlyFileCompressedAndRestored}");
+        Console.WriteLine($"  Locked File Failed Safely:         {report.LockedFileFailedSafely}");
+        Console.WriteLine($"  ACL Behavior Verified:             {report.RestrictedFileBehaviorVerified} (ElevatedBypassedDenyWrite={report.ElevatedBypassedDenyWriteAcl})");
 
         if (report.Failures.Count > 0)
         {
@@ -418,6 +626,182 @@ internal static class Program
         Console.WriteLine($"OVERALL SELF-TEST RESULT: {(report.OverallPassed ? "PASSED" : "FAILED")}");
         return report.OverallPassed ? 0 : 1;
     }
+
+    private static async Task<int> RunBenchmarkAsync(string[] args, bool jsonOutput, CancellationToken cancellationToken)
+    {
+        int fileCount = int.TryParse(GetOptionValue(args, "--files"), NumberStyles.None, CultureInfo.InvariantCulture, out int f) ? f : 60;
+        int fileSizeKiB = int.TryParse(GetOptionValue(args, "--file-size-kb"), NumberStyles.None, CultureInfo.InvariantCulture, out int kb) ? kb : 256;
+        string? workDir = GetOptionValue(args, "--work-dir");
+
+        WindowsFileInspector inspector = new();
+        SteamDiscoveryService steamService = new(new WindowsSteamEnvironmentReader(inspector));
+        SteamDiscoveryReport steamReport = steamService.Discover();
+        List<string> protectedRoots =
+        [
+            .. steamReport.Installations.Select(i => i.RootPath),
+            .. steamReport.Libraries.Select(l => l.LibraryPath),
+        ];
+
+        BackendBenchmarkRunner runner = new(inspector);
+        BackendBenchmarkReport report = await runner.RunBenchmarkAsync(fileCount, fileSizeKiB, workDir, protectedRoots, cancellationToken).ConfigureAwait(false);
+
+        if (jsonOutput)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(report, JsonOptions));
+            return report.OverallPassed ? 0 : 1;
+        }
+
+        Console.WriteLine("DepotTithe DT-003 Backend Benchmark (Disposable NTFS Corpus)");
+        Console.WriteLine("============================================================");
+        Console.WriteLine($"Volume:             {report.Volume?.RootPath} ({report.Volume?.FileSystemName}, Cluster={report.Volume?.ClusterSizeBytes}B)");
+        Console.WriteLine($"Corpus:             {report.FileCount} files, {FormatBytes(report.TotalLogicalBytes)} logical");
+        Console.WriteLine();
+        Console.WriteLine($"  {"Backend Pass",-24} {"Compressed",11} {"CompMs",8} {"Comp MiB/s",11} {"RestMs",8} {"Rest MiB/s",11} {"SHA256",-6}");
+        Console.WriteLine($"  {new string('-', 24)} {new string('-', 11)} {new string('-', 8)} {new string('-', 11)} {new string('-', 8)} {new string('-', 11)} {new string('-', 6)}");
+
+        foreach (BackendBenchmarkPass pass in report.Passes)
+        {
+            Console.WriteLine(
+                $"  {pass.Label,-24} {FormatBytes(pass.CompressedTotalBytes),11} {pass.CompressDuration.TotalMilliseconds,8:F0} {pass.CompressThroughputMiBPerSec,11:F2} {pass.RestoreDuration.TotalMilliseconds,8:F0} {pass.RestoreThroughputMiBPerSec,11:F2} {(pass.AllSha256Matched ? "MATCH" : "FAIL!"),-6}");
+        }
+
+        Console.WriteLine();
+        Console.WriteLine($"OVERALL BENCHMARK RESULT: {(report.OverallPassed ? "PASSED" : "FAILED")}");
+        return report.OverallPassed ? 0 : 1;
+    }
+
+    private static GameCompressionCoordinator CreateCoordinator(string? auditLogPath)
+    {
+        WindowsFileInspector inspector = new();
+        SteamDiscoveryService discovery = new(new WindowsSteamEnvironmentReader(inspector));
+        WindowsRunningProcessGuard processGuard = new();
+        CompactExeBackend compactBackend = new(inspector);
+        WofNativeBackend wofBackend = new(inspector);
+        AuditLogStore auditStore = new(auditLogPath);
+
+        return new GameCompressionCoordinator(
+            discovery,
+            inspector,
+            processGuard,
+            kind => kind == CompressionBackendKind.WofNative ? wofBackend : compactBackend,
+            auditStore);
+    }
+
+    private static GameOperationOptions ParseOperationOptions(string[] args, CompactOperationKind operation)
+    {
+        string? algoRaw = GetOptionValue(args, "--algorithm");
+        WofCompressionAlgorithm algo = algoRaw?.ToUpperInvariant() switch
+        {
+            null or "" or "LZX" => WofCompressionAlgorithm.Lzx,
+            "XPRESS4K" => WofCompressionAlgorithm.Xpress4K,
+            "XPRESS8K" => WofCompressionAlgorithm.Xpress8K,
+            "XPRESS16K" => WofCompressionAlgorithm.Xpress16K,
+            _ => throw new ArgumentException($"Unsupported algorithm '{algoRaw}'. Valid values: LZX, XPRESS4K, XPRESS8K, XPRESS16K."),
+        };
+
+        string? backendRaw = GetOptionValue(args, "--backend");
+        CompressionBackendKind backend = backendRaw?.ToLowerInvariant() switch
+        {
+            null or "" or "wof" or "wofnative" or "native" => CompressionBackendKind.WofNative,
+            "compact" or "compactexe" => CompressionBackendKind.CompactExe,
+            _ => throw new ArgumentException($"Unsupported backend '{backendRaw}'. Valid values: wof, compact."),
+        };
+
+        string? concRaw = GetOptionValue(args, "--concurrency");
+        int? concurrency = int.TryParse(concRaw, NumberStyles.None, CultureInfo.InvariantCulture, out int c) && c > 0
+            ? c
+            : null;
+
+        return new GameOperationOptions(
+            Operation: operation,
+            Backend: backend,
+            Algorithm: algo,
+            Force: HasFlag(args, "--force"),
+            SkipIncompressibleExtensions: HasFlag(args, "--skip-incompressible-ext"),
+            MaxConcurrency: concurrency,
+            ExplicitSteamRoot: GetOptionValue(args, "--steam-root"),
+            TargetLibraryPath: GetOptionValue(args, "--library"));
+    }
+
+    private static void PrintPlan(GameOperationPlan plan)
+    {
+        Console.WriteLine($"DepotTithe Dry-Run Plan — {plan.Operation} AppID {plan.RequestedAppId} (Strictly Read-Only)");
+        Console.WriteLine("=====================================================================");
+        if (plan.Game is not null)
+        {
+            Console.WriteLine($"Game:                   {plan.Game.Name} (AppID {plan.Game.AppId}, Build {plan.Game.BuildId ?? "n/a"})");
+            Console.WriteLine($"Install Path:           {plan.Game.ResolvedInstallPath ?? "<invalid>"}");
+        }
+
+        Console.WriteLine($"Backend / Algorithm:    {plan.Backend} / {plan.Algorithm} (Force={plan.Force}, SkipIncompressibleExt={plan.SkipIncompressibleExtensions})");
+        Console.WriteLine($"Can Proceed:            {(plan.CanProceed ? "YES" : "BLOCKED")}");
+        Console.WriteLine();
+        Console.WriteLine("Pre-Flight Checks:");
+        foreach (PreflightCheckResult check in plan.PreflightChecks)
+        {
+            Console.WriteLine($"  [{check.Status,-7}] {check.Code}: {check.Message}");
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("Target File Summary:");
+        Console.WriteLine($"  Total Eligible Files:     {plan.TotalInspectedFiles:N0}");
+        Console.WriteLine($"  Planned To Mutate:        {plan.PlannedActionFileCount:N0}");
+        Console.WriteLine($"  Already In Desired State: {plan.AlreadyInDesiredStateCount:N0}");
+        Console.WriteLine($"  Excluded By Extension:    {plan.ExcludedByExtensionCount:N0}");
+        Console.WriteLine($"  Skipped By Safety Rules:  {plan.SkippedBySafetyCount:N0}");
+        Console.WriteLine($"  Current Logical Size:     {FormatBytes(plan.CurrentLogicalBytes)} ({plan.CurrentLogicalBytes:N0} B)");
+        Console.WriteLine($"  Current Compressed (API): {FormatBytes(plan.CurrentCompressedBytes)} ({plan.CurrentCompressedBytes:N0} B)");
+        Console.WriteLine($"  Current Allocation:       {FormatBytes(plan.CurrentAllocationBytes)} ({plan.CurrentAllocationBytes:N0} B)");
+        Console.WriteLine($"  Required Free Headroom:   {FormatBytes(plan.RequiredFreeSpaceBytes)} (Available: {(plan.AvailableFreeSpaceBytes.HasValue ? FormatBytes(plan.AvailableFreeSpaceBytes.Value) : "n/a")})");
+    }
+
+    private static object SerializePlanSummary(GameOperationPlan plan) => new
+    {
+        plan.Operation,
+        plan.RequestedAppId,
+        plan.Game,
+        plan.Backend,
+        plan.Algorithm,
+        plan.Force,
+        plan.SkipIncompressibleExtensions,
+        plan.Volume,
+        plan.CanProceed,
+        plan.PreflightChecks,
+        plan.TotalInspectedFiles,
+        plan.PlannedActionFileCount,
+        plan.AlreadyInDesiredStateCount,
+        plan.ExcludedByExtensionCount,
+        plan.SkippedBySafetyCount,
+        plan.CurrentLogicalBytes,
+        plan.CurrentCompressedBytes,
+        plan.CurrentAllocationBytes,
+        plan.RequiredFreeSpaceBytes,
+        plan.AvailableFreeSpaceBytes,
+    };
+
+    private static bool TryParsePositionalAppId(string[] args, out uint appId)
+    {
+        appId = 0;
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (args[i].StartsWith('-'))
+            {
+                if (IsValueOption(args[i]))
+                {
+                    i++;
+                }
+
+                continue;
+            }
+
+            return uint.TryParse(args[i], NumberStyles.None, CultureInfo.InvariantCulture, out appId);
+        }
+
+        return false;
+    }
+
+    private static bool IsValueOption(string flag) =>
+        flag.ToLowerInvariant() is "--steam-root" or "--library" or "--operation" or "--algorithm" or "--backend" or "--concurrency" or "--audit-log" or "--appid" or "--limit" or "--work-dir" or "--files" or "--file-size-kb";
 
     private static bool IsCurrentProcessElevated()
     {
@@ -451,19 +835,28 @@ internal static class Program
 
     private static void PrintUsage()
     {
-        Console.WriteLine("DepotTithe CLI — Native NTFS/WOF Validation & Read-Only Steam Discovery");
+        Console.WriteLine("DepotTithe CLI — Native NTFS/WOF Steam Compression Utility");
         Console.WriteLine();
-        Console.WriteLine("Commands:");
+        Console.WriteLine("Read-Only Inspection & Planning:");
         Console.WriteLine("  depottithe doctor [--json]");
         Console.WriteLine("  depottithe scan [--steam-root <path>] [--json]");
         Console.WriteLine("  depottithe info <appid> [--steam-root <path>] [--no-storage-scan] [--json]");
+        Console.WriteLine("  depottithe plan <appid> [--operation compress|restore] [--algorithm LZX|XPRESS4K|XPRESS8K|XPRESS16K] [--backend wof|compact] [--force] [--skip-incompressible-ext] [--library <path>] [--steam-root <path>] [--json]");
+        Console.WriteLine("  depottithe history [--appid <appid>] [--limit <n>] [--audit-log <path>] [--json]");
+        Console.WriteLine();
+        Console.WriteLine("Operator-Confirmed Game Operations (requires --confirm):");
+        Console.WriteLine("  depottithe compress <appid> --confirm [--algorithm LZX|XPRESS4K|XPRESS8K|XPRESS16K] [--backend wof|compact] [--force] [--skip-incompressible-ext] [--concurrency <n>] [--library <path>] [--steam-root <path>] [--audit-log <path>] [--json]");
+        Console.WriteLine("  depottithe restore <appid> --confirm [--backend wof|compact] [--concurrency <n>] [--library <path>] [--steam-root <path>] [--audit-log <path>] [--json]");
+        Console.WriteLine();
+        Console.WriteLine("Disposable NTFS Validation & Benchmarking:");
         Console.WriteLine("  depottithe self-test [--work-dir <disposable-dir>] [--keep-artifacts] [--json]");
+        Console.WriteLine("  depottithe benchmark [--files <n>] [--file-size-kb <kb>] [--work-dir <disposable-dir>] [--json]");
     }
 
     private static string FormatBytes(long bytes)
     {
         string[] units = ["B", "KiB", "MiB", "GiB", "TiB"];
-        double value = bytes;
+        double value = Math.Abs(bytes);
         int idx = 0;
         while (value >= 1024.0 && idx < units.Length - 1)
         {
@@ -471,10 +864,12 @@ internal static class Program
             idx++;
         }
 
-        return idx == 0
-            ? $"{bytes} B"
-            : $"{value:F1} {units[idx]}";
+        string formatted = idx == 0 ? $"{Math.Abs(bytes)} B" : $"{value:F1} {units[idx]}";
+        return bytes < 0 ? "-" + formatted : formatted;
     }
+
+    private static string FormatSignedBytes(long delta) =>
+        delta > 0 ? "+" + FormatBytes(delta) : FormatBytes(delta);
 
     private static string Truncate(string text, int maxLength) =>
         text.Length <= maxLength ? text : "..." + text[^(maxLength - 3)..];

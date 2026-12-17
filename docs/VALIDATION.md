@@ -1,4 +1,4 @@
-# DepotTithe Validation Evidence (DT-001 & DT-002)
+# DepotTithe Validation Evidence (DT-001, DT-002 & DT-003)
 
 This document records empirical validation executed directly on Windows 11 x64 alongside isolated unit tests. Live Windows results and simulated/mocked unit tests are explicitly separated.
 
@@ -7,25 +7,25 @@ This document records empirical validation executed directly on Windows 11 x64 a
 - **Operating System:** Microsoft Windows 11 Home 10.0.26300 Build 26300 (64-bit)
 - **.NET SDK / Runtime:** .NET SDK 10.0.301 / .NET Runtime 10.0.9 (x64)
 - **Git:** `2.52.0.windows.1` (repository identity verified via `~/.gitconfig-xanible`: `Xanible <17558464+Xanible@users.noreply.github.com>`)
-- **Process Privilege Level:** Standard user (non-elevated; `SeChangeNotifyPrivilege` only; Developer Mode off)
+- **Validation Sessions:** Verified in **both** standard non-elevated user mode (`SeChangeNotifyPrivilege` only, Developer Mode off) and elevated Administrator mode (`SeCreateSymbolicLinkPrivilege`, `SeBackupPrivilege`, `SeRestorePrivilege` present in token). DepotTithe itself never triggers UAC or auto-elevates.
 - **`compact.exe`:** `C:\Windows\System32\compact.exe`
-- **WOF API:** `WofUtil.dll` loaded, `WofIsExternalFile` exported and verified live
+- **WOF API:** `WofUtil.dll` (`WofIsExternalFile`) + Win32 `DeviceIoControl` (`FSCTL_SET_EXTERNAL_BACKING = 0x0009030C`, `FSCTL_DELETE_EXTERNAL_BACKING = 0x00090314`) verified live.
 - **NTFS Volumes:** `C:\` (NTFS, 4096-byte clusters, compression supported) and `D:\` (NTFS, 4096-byte clusters, compression supported)
 
-## 2. Validated `compact.exe` LZX Semantics (Live Windows Execution)
+## 2. Validated Compression Backend Semantics (Live Windows Execution)
 
-| Operation | Arguments Passed via `ArgumentList` (`UseShellExecute=false`) | Verified Behavior |
+| Backend / Operation | Native Mechanism | Verified Behavior |
 | --- | --- | --- |
-| Compress (LZX) | `/C /EXE:LZX /A <file>` | Compresses eligible regular/hidden files with WOF LZX (32 KiB chunks). Skips already-compressed files (both WOF and classic NTFS) unless `/F` is supplied. Leaves incompressible files uncompressed without error. |
-| Force Compress (LZX) | `/C /EXE:LZX /A /F <file>` | Forces re-compression of already-compressed files, including converting classic NTFS LZNT1 files to WOF LZX. Fails with exit code `1` (`Access is denied.`) on Deny-Write files. |
-| Decompress (WOF) | `/U /EXE /A <file>` | Uncompresses WOF executable-compressed files back to regular uncompressed files. `/EXE` is **required** per `compact /?`—omitting `/EXE` only targets classic NTFS compression and leaves WOF files compressed. |
-| Repeat Decompress | `/U /EXE /A <file>` (second pass) | Safe idempotent no-op on already-uncompressed files (exit code `0`). |
+| `CompactExeBackend` Compress | `compact.exe /C /EXE:LZX /A <file>` (`ArgumentList`, `UseShellExecute=false`) | Compresses eligible regular/hidden/read-only files with WOF LZX (32 KiB chunks). Skips already-compressed files unless `/F` is supplied. Leaves incompressible files uncompressed cleanly. |
+| `CompactExeBackend` Decompress | `compact.exe /U /EXE /A <file>` | Uncompresses WOF executable-compressed files. `/EXE` is required per `compact /?`; omitting `/EXE` leaves WOF files compressed. Idempotent on already-uncompressed files. |
+| `WofNativeBackend` Compress | `DeviceIoControl(FSCTL_SET_EXTERNAL_BACKING = 0x0009030C)` with 20-byte `WOF_EXTERNAL_INFO` + `FILE_PROVIDER_EXTERNAL_INFO_V1` | Compresses in-process with bounded parallelism, cancellation, and progress. Treats `ERROR_COMPRESSION_NOT_BENEFICIAL` (`344`) as clean uncompressed success; temporarily clears and restores `FILE_ATTRIBUTE_READONLY`. |
+| `WofNativeBackend` Decompress | `DeviceIoControl(FSCTL_DELETE_EXTERNAL_BACKING = 0x00090314)` | Restores WOF-backed files in-process. Treats `ERROR_OBJECT_NOT_EXTERNALLY_BACKED` (`342`) as clean idempotent no-op. |
 
-Prohibited arguments (`/CompactOs`, `/WinDir`, `/S`) are enforced by `CompactExeBackend.AssertSafeArguments` and verified in unit tests.
+Prohibited `compact.exe` arguments (`/CompactOs`, `/WinDir`, `/S`) are blocked by `CompactExeBackend.AssertSafeArguments` and covered by unit tests.
 
-## 3. DT-001 Disposable NTFS Corpus Results (Live Windows Execution)
+## 3. DT-001 Disposable NTFS Corpus Results (Live Windows — Standard & Elevated)
 
-Executed via `depottithe self-test` and `DepotTithe.Windows.Tests.WindowsCompressionIntegrationTests` against disposable workspaces under `%TEMP%\DepotTithe-SelfTest-*` on NTFS (`C:\`, 4096-byte clusters). No Steam installation was mutated.
+Executed via `depottithe self-test` and `DepotTithe.Windows.Tests` against disposable `%TEMP%\DepotTithe-SelfTest-*` corpora on NTFS (`C:\`, 4096-byte clusters). No Steam installation was mutated.
 
 ### Per-File Measurements & SHA-256 Verification
 
@@ -38,47 +38,62 @@ Executed via `depottithe self-test` and `DepotTithe.Windows.Tests.WindowsCompres
 | `unicode\日本語_Ελληνικά_Кириллица_тест.txt` | 262,144 | 4,096 | 4,096 | `WofFileProvider` (`Lzx`) | `Uncompressed` | **MATCH** |
 | `folder with spaces\game asset file 01.dat` | 262,144 | 4,096 | 4,096 | `WofFileProvider` (`Lzx`) | `Uncompressed` | **MATCH** |
 | `edge_cases\hidden_compressible.dat` (Hidden) | 262,144 | 4,096 | 4,096 | `WofFileProvider` (`Lzx`) | `Uncompressed` | **MATCH** |
+| `edge_cases\readonly_compressible.dat` (ReadOnly) | 262,144 | 4,096 | 4,096 | `WofFileProvider` (`Lzx`) | `Uncompressed` | **MATCH** |
 | `edge_cases\empty.bin` | 0 | 0 | 0 | `Uncompressed` | `Uncompressed` | **MATCH** |
 | `edge_cases\tiny_resident.txt` (MFT-resident) | 64 | 64 | 64 | `Uncompressed` | `Uncompressed` | **MATCH** |
 | `edge_cases\unaligned_5000b.bin` | 5,000 | 5,000 | **8,192** | `Uncompressed` | `Uncompressed` | **MATCH** |
 | `incompressible\pseudorandom.bin` | 524,288 | 524,288 | 524,288 | `Uncompressed` | `Uncompressed` | **MATCH** |
 | `already_compressed\pre_wof_lzx.dat` | 524,288 | 4,096 | 4,096 | `WofFileProvider` (`Lzx`) | `Uncompressed` | **MATCH** |
 | `already_compressed\pre_ntfs_classic.dat` | 524,288 | 65,536 (no `/F`) -> 4,096 (`/F`) | 65,536 -> 4,096 | `NtfsClassic` -> `WofFileProvider` | `Uncompressed` | **MATCH** |
-| `restricted\no_write_acl.dat` (Deny Write) | 262,144 | 262,144 (Exit 1: Access Denied) | 262,144 | `Uncompressed` | `Uncompressed` | **MATCH** |
-| `restricted\no_write_precompressed_acl.dat` | 262,144 | 4,096 (Exit 1 on `/F`) | 4,096 | `WofFileProvider` (`Lzx`) | `Uncompressed` | **MATCH** |
+| `locked\exclusively_locked.dat` (Open Write Lock) | 262,144 | 262,144 (Sharing Violation) | 262,144 | `Uncompressed` | `Uncompressed` | **MATCH** |
+| `restricted\no_write_acl.dat` (Deny Write ACL) | 262,144 | Standard: `262,144` (Exit 1); Admin: `4,096` (see note below) | Standard: `262,144`; Admin: `4,096` | Standard: `Uncompressed`; Admin: `WOF/Lzx` | `Uncompressed` | **MATCH** |
 
-### Safety & Skipped Entry Verification (Live Windows)
+### Safety & Skipped Entry Verification (Live Elevated Windows 11)
 
-- **Directory Junction (`links\junction_to_external`)**: Created natively via `FSCTL_SET_REPARSE_POINT` (`IO_REPARSE_TAG_MOUNT_POINT = 0xA0000003`) without `cmd.exe`. Detected during `FindFirstFileW` traversal, recorded as `DirectoryReparsePoint`, never traversed; external sentinel file remained uncompressed with unchanged SHA-256.
-- **File Symbolic Link (`links\symlink_to_external.txt`)**: Attempted natively via `CreateSymbolicLinkW(..., SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE)`. Returned Win32 error `1314` (`A required privilege is not held by the client`) because the host runs non-elevated without Windows Developer Mode enabled. File symlink classification (`IO_REPARSE_TAG_SYMLINK = 0xA000000C`) is implemented and verified structurally; live symlink creation requires Developer Mode or `SeCreateSymbolicLinkPrivilege`.
-- **Multiply-Linked Hardlinks (`links\hardlink_a.dat`, `links\hardlink_b.dat`)**: Created natively via `CreateHardLinkW`, inspected via `GetFileInformationByHandle` (`nNumberOfLinks = 2`), skipped as `MultipleHardLinks`, left untouched with unchanged SHA-256.
-- **Partial Failures & Insufficient Permissions**: `no_write_acl.dat` failed `CompressPass1` and `RepeatCompressNoForce` with `ExitCode = 1` (`Access is denied.`) while all 14 other files succeeded cleanly. On `RepeatCompressForce` (`/F`), both `no_write_acl.dat` and `no_write_precompressed_acl.dat` failed safely with `ExitCode = 1`. Notably, on `RestorePass1` (`/U /EXE`), Windows WOF permitted removing external backing from `no_write_precompressed_acl.dat` even under a `Deny FileSystemRights.Write` ACL because logical file contents are unchanged.
+- **Directory Junction (`links\junction_to_external`)**: Created natively via `FSCTL_SET_REPARSE_POINT` (`IO_REPARSE_TAG_MOUNT_POINT = 0xA0000003`). Skipped (`DirectoryReparsePoint`), external sentinel untouched and SHA-256 verified.
+- **Directory Symbolic Link (`links\dir_symlink_to_external`)**: Created natively via `CreateSymbolicLinkW` (`IO_REPARSE_TAG_SYMLINK = 0xA000000C`, elevated session). Skipped (`DirectoryReparsePoint`), external sentinel untouched and SHA-256 verified.
+- **File Symbolic Link (`links\symlink_to_external.txt`)**: Created natively via `CreateSymbolicLinkW` (`IO_REPARSE_TAG_SYMLINK = 0xA000000C`, elevated session). Skipped (`FileReparsePoint`), external sentinel untouched and SHA-256 verified.
+- **Multiply-Linked Hardlinks (`links\hardlink_a.dat`, `links\hardlink_b.dat`)**: Detected via `GetFileInformationByHandle` (`nNumberOfLinks = 2`), skipped (`MultipleHardLinks`), untouched and SHA-256 verified.
+- **Locked File & ACL Elevation Reevaluation**:
+  - **Exclusively locked file (`locked\exclusively_locked.dat`)**: Fails safely with a sharing violation in **both** standard and elevated sessions for both `CompactExeBackend` and `WofNativeBackend`, while surrounding files complete cleanly.
+  - **Deny-Write ACL nuance (Standard vs. Elevated)**: Under a standard user token, `compact.exe` fails cleanly with `ExitCode = 1` (`Access is denied.`) on `no_write_acl.dat`. Under an elevated Administrator token, `compact.exe` activates `SeBackupPrivilege`/`SeRestorePrivilege` and bypasses the Deny-Write ACE. This reinforces DepotTithe's policy of never auto-elevating privileges.
 
-## 4. Filesystem & WOF Measurement Findings & Limitations
+## 4. DT-003 Backend Benchmark Results (Live Windows Execution)
 
-1. **Classic NTFS Attribute Is Not Set by WOF**: All WOF LZX-compressed files report `HasNtfsCompressedAttribute = false` (`FILE_ATTRIBUTE_COMPRESSED` is `0`). Relying on `FileAttributes.Compressed` would misclassify every WOF-compressed game file as uncompressed.
-2. **WOF Hides `IO_REPARSE_TAG_WOF` from Normal User-Mode Enumeration**: Even though WOF stores external backing metadata as `IO_REPARSE_TAG_WOF` (`0x80000017`) and compressed payload in `:WofCompressedData`, the `wof.sys` minifilter transparently conceals both `FILE_ATTRIBUTE_REPARSE_POINT` and the `:WofCompressedData` stream from standard user-mode `FindFirstFileW`, `FileAttributeTagInfo`, and `FileStreamInfo`. `WofIsExternalFile` (`WofUtil.dll`) is therefore mandatory for authoritative WOF detection, returning an 8-byte `WOF_FILE_COMPRESSION_INFO_V1` buffer on Windows 11 Build 26300.
+Executed via `depottithe benchmark --files 100 --file-size-kb 256` against a disposable 100-file, 25.0 MiB mixed-compressibility NTFS corpus (`C:\`, 4096-byte clusters):
+
+| Backend Pass | Compressed Total | Compress Time | Compress Throughput | Restore Time | Restore Throughput | SHA-256 Parity |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `CompactExe` (1 worker) | 7.9 MiB | 1,978 ms | 12.64 MiB/s | 1,637 ms | 15.27 MiB/s | **MATCH** |
+| `WofNative` (1 worker) | 7.9 MiB | 369 ms | 67.74 MiB/s (**5.4×**) | 97 ms | 256.84 MiB/s (**16.9×**) | **MATCH** |
+| `WofNative` (8 workers) | 7.9 MiB | **70 ms** | **357.59 MiB/s (28.3×)** | **16 ms** | **1,586.41 MiB/s (102×)** | **MATCH** |
+
+All three passes produced identical compressed storage totals (`7.9 MiB`) and 100% matching SHA-256 hashes before compression, after compression, and after restoration.
+
+## 5. Filesystem & WOF Measurement Findings & Limitations
+
+1. **Classic NTFS Attribute Is Not Set by WOF**: All WOF LZX-compressed files report `HasNtfsCompressedAttribute = false` (`FILE_ATTRIBUTE_COMPRESSED` is `0`).
+2. **WOF Hides `IO_REPARSE_TAG_WOF` from Normal User-Mode Enumeration**: `wof.sys` transparently conceals both `FILE_ATTRIBUTE_REPARSE_POINT` and `:WofCompressedData` from standard user-mode `FindFirstFileW`, `FileAttributeTagInfo`, and `FileStreamInfo`. `WofIsExternalFile` (`WofUtil.dll`) is mandatory and returns an 8-byte `WOF_FILE_COMPRESSION_INFO_V1` structure on Windows 11 Build 26300.
 3. **`GetCompressedFileSizeW` vs. NTFS Cluster Allocation**:
-   - For non-cluster-aligned **uncompressed** files (`unaligned_5000b.bin`), `GetCompressedFileSizeW` returns logical size (`5,000 B`) while `FileStandardInfo.AllocationSize` reports actual cluster allocation (`8,192 B` = 2 × 4096 B clusters).
-   - On live read-only inspection of Steam AppID `993090` (*Lossless Scaling*, 440 uncompressed files), `GetCompressedFileSizeW` totaled `183,809,856 B` (175.3 MiB) whereas `FileStandardInfo.AllocationSize` totaled `184,595,656 B` (176.0 MiB)—a **785,800 B** cluster-slack difference.
-   - For **WOF LZX-compressed** files on Windows 11 Build 26300 (`semi_compressible.bin`), both `GetCompressedFileSizeW` and `AllocationSize` returned `118,784 B` (29 × 4096-byte clusters).
-4. **MFT-Resident Tiny Files**: `tiny_resident.txt` (64 B) is stored directly inside its 1 KiB NTFS MFT record and consumes zero external data clusters, yet Windows reports `64 B` for logical size, `GetCompressedFileSizeW`, and `AllocationSize`.
-5. **Volume Free-Space Deltas**: `GetDiskFreeSpaceExW` reflects whole-volume free space and is subject to concurrent OS background writes (pagefile, USN journal, MFT growth, Windows Defender/indexers), so it cannot serve as an exact per-file accounting metric.
+   - On non-cluster-aligned **uncompressed** files (`unaligned_5000b.bin`), `GetCompressedFileSizeW` returns logical size (`5,000 B`) while `AllocationSize` reports cluster allocation (`8,192 B`). On live read-only scan of Steam AppID `993090` (*Lossless Scaling*, 440 files), cluster slack accounts for `+785,800 B` (`175.3 MiB` vs. `176.0 MiB`).
+   - On **WOF LZX-compressed** files (`semi_compressible.bin`), both APIs returned cluster-aligned `118,784 B` (29 × 4096 B).
+4. **MFT-Resident Tiny Files**: `tiny_resident.txt` (64 B) occupies 0 external clusters (stored inside its 1 KiB MFT record), yet Windows reports `64 B` across logical, compressed, and allocation sizes.
+5. **Volume Free-Space Deltas**: `GetDiskFreeSpaceExW` reflects concurrent OS writes and cannot be used for exact per-file accounting.
 
-## 5. DT-002 Steam Discovery Results
+## 6. DT-002 & DT-003 Steam Discovery, Planning & Integration Results
 
-### Live Read-Only Windows Execution (`depottithe scan` / `depottithe info`)
-- **Registry Detection:** `HKCU\Software\Valve\Steam\SteamPath` -> `c:\program files (x86)\steam` (`Exists = True`)
-- **Libraries Discovered:** 2 (`c:\program files (x86)\steam` with 1 manifest; `D:\SteamLibrary` with 35 manifests)
-- **Manifests Parsed:** 36 total — 19 `Valid`, 17 `MissingInstallDirectory` (real stale manifests diagnosed gracefully with `STALE_INSTALLATION` warnings)
-- **Read-Only `info` Spot Checks:**
-  - `depottithe info 993090` (*Lossless Scaling*): `Valid`, 440 files, 175.3 MiB logical / 176.0 MiB cluster allocation, 0 WOF compressed, 0 skipped.
-  - `depottithe info 223870` (*Ys II*): `MissingInstallDirectory`, diagnosed cleanly without storage traversal.
+### Live Read-Only Windows Execution
+- `depottithe scan`: Discovered 1 Steam root (`c:\program files (x86)\steam`), 2 libraries (`c:\program files (x86)\steam`, `D:\SteamLibrary`), 36 manifests (`19 Valid`, `17 MissingInstallDirectory` stale manifests diagnosed gracefully).
+- `depottithe plan 993090 --skip-incompressible-ext` (*Lossless Scaling*): Passed all 6 pre-flight checks (`GAME_FOUND`, `CONTAINMENT_VERIFIED`, `STEAM_STATE_IDLE`, `NO_GAME_PROCESS_RUNNING`, `VOLUME_NTFS_OK`, `FREE_SPACE_OK`), planned `439` files, excluded `1` incompressible extension file, `0` skipped safety entries.
+- `depottithe compress 993090` (without `--confirm`): Refused execution cleanly with exit code `1` and zero mutations.
+
+### Live Disposable Steam Library End-to-End DT-003 Execution (`DepotTithe.Windows.Tests`)
+- `LiveWindowsCoordinator_SyntheticSteamLibrary_PlansCompressesRestoresAndWritesAuditLog`: Verified full `plan` -> unconfirmed refusal -> confirmed `WofNative` LZX compression (with `--skip-incompressible-ext` skipping `.png`) -> SHA-256 verification -> confirmed `WofNative` restoration -> SHA-256 verification -> 2 JSONL records persisted & queried in `AuditLogStore`.
 
 ### Automated Test Summary (`dotnet test DepotTithe.sln --configuration Release`)
 
 | Test Project | Kind | Total | Passed | Failed |
 | --- | --- | ---: | ---: | ---: |
-| `DepotTithe.Core.Tests` | Pure unit tests (synthetic/mocked VDF, ACF, path safety, discovery edge cases) | 31 | 31 | 0 |
-| `DepotTithe.Windows.Tests` | Live Windows NTFS/WOF/`compact.exe` integration + safety tests (disposable temp fixtures) | 10 | 10 | 0 |
-| **Total** | | **41** | **41** | **0** |
+| `DepotTithe.Core.Tests` | Pure unit tests (VDF/ACF parser, path safety, Steam discovery edge cases, DT-003 preflight/confirmation/audit log) | 37 | 37 | 0 |
+| `DepotTithe.Windows.Tests` | Live Windows NTFS/WOF/`compact.exe`/`WofNativeBackend`/coordinator/benchmark integration tests (disposable fixtures) | 13 | 13 | 0 |
+| **Total** | | **50** | **50** | **0** |

@@ -11,9 +11,12 @@ internal static class NativeMethods
     internal const int ERROR_FILE_NOT_FOUND = 2;
     internal const int ERROR_ACCESS_DENIED = 5;
     internal const int ERROR_NO_MORE_FILES = 18;
+    internal const int ERROR_SHARING_VIOLATION = 32;
     internal const int ERROR_HANDLE_EOF = 38;
     internal const int ERROR_INSUFFICIENT_BUFFER = 122;
     internal const int ERROR_MORE_DATA = 234;
+    internal const int ERROR_OBJECT_NOT_EXTERNALLY_BACKED = 342;
+    internal const int ERROR_COMPRESSION_NOT_BENEFICIAL = 344;
 
     internal const uint FILE_ATTRIBUTE_READONLY = 0x00000001u;
     internal const uint FILE_ATTRIBUTE_HIDDEN = 0x00000002u;
@@ -23,10 +26,18 @@ internal static class NativeMethods
     internal const uint FILE_ATTRIBUTE_REPARSE_POINT = 0x00000400u;
     internal const uint FILE_ATTRIBUTE_COMPRESSED = 0x00000800u;
 
+    internal const uint GENERIC_READ = 0x80000000u;
     internal const uint GENERIC_WRITE = 0x40000000u;
-    internal const uint FSCTL_SET_REPARSE_POINT = 0x000900A4u;
-
+    internal const uint FILE_READ_DATA = 0x00000001u;
+    internal const uint FILE_WRITE_DATA = 0x00000002u;
     internal const uint FILE_READ_ATTRIBUTES = 0x00000080u;
+    internal const uint FILE_WRITE_ATTRIBUTES = 0x00000100u;
+    internal const uint FSCTL_SET_REPARSE_POINT = 0x000900A4u;
+    internal const uint FSCTL_SET_EXTERNAL_BACKING = 0x0009030Cu;
+    internal const uint FSCTL_GET_EXTERNAL_BACKING = 0x00090310u;
+    internal const uint FSCTL_DELETE_EXTERNAL_BACKING = 0x00090314u;
+    internal const uint WOF_CURRENT_VERSION = 1u;
+    internal const uint FILE_PROVIDER_CURRENT_VERSION = 1u;
     internal const uint FILE_SHARE_READ = 0x00000001u;
     internal const uint FILE_SHARE_WRITE = 0x00000002u;
     internal const uint FILE_SHARE_DELETE = 0x00000004u;

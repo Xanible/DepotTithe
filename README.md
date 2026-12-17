@@ -2,14 +2,14 @@
 
 DepotTithe is an independent, open-source (MIT) Windows desktop utility for discovering installed Steam games and reducing their physical NTFS storage footprint through native Windows transparent filesystem compression (WOF / LZX).
 
-> **Project Status:** Milestones **DT-001 (Compression Validation)** and **DT-002 (Read-Only Steam Discovery)** implemented via CLI and automated test suites. No Steam games are mutated in these milestones; mutating compression operations are strictly restricted to disposable NTFS test fixtures.
+> **Project Status:** Milestones **DT-001 (Compression Validation)**, **DT-002 (Read-Only Steam Discovery)**, and **DT-003 (Controlled Game Compression Engine)** are implemented and verified via CLI and automated tests. Game compression and restoration require explicit `--confirm` authorization and pass strict pre-flight safety checks.
 
 ## Design Priorities
 
-- **Simplicity & Transparency:** Native Windows WOF compression via documented Microsoft APIs and supervised `compact.exe` invocation.
-- **Accurate Storage Accounting:** Distinguishes logical size, `GetCompressedFileSizeW` compressed storage usage, stream allocation size, and volume-level accounting limitations.
-- **Safety First:** Refuses to follow junctions/symlinks, distinguishes `IO_REPARSE_TAG_WOF` from path-redirection reparse points, skips multiply-linked hardlinks, validates path containment, never elevates privileges, and never touches CompactOS or Steam manifests.
-- **Reproducible Restoration:** Verifies lossless LZX compression and `/U /EXE` restoration with before/after SHA-256 hashes.
+- **Simplicity & Transparency:** Native Windows WOF compression via documented Microsoft Win32 FSCTLs (`FSCTL_SET_EXTERNAL_BACKING` / `FSCTL_DELETE_EXTERNAL_BACKING`) and supervised `compact.exe` fallback.
+- **Accurate Storage Accounting:** Distinguishes logical size, `GetCompressedFileSizeW` compressed storage usage, NTFS stream allocation size, and volume-level accounting limitations.
+- **Safety First:** Refuses to follow junctions or file/directory symlinks, skips multiply-linked hardlinks, validates path containment, detects running game processes and active Steam transfers, checks free-space headroom, never elevates privileges, and never touches CompactOS or Steam manifests.
+- **Reproducible Restoration:** Verifies lossless LZX compression and restoration with SHA-256 hashes and records every executed game operation in a local JSONL audit log (`%LOCALAPPDATA%\DepotTithe\audit.jsonl`).
 - **Local-First:** Zero telemetry, zero network requirements, MIT licensed.
 
 ## Quick Start
@@ -17,23 +17,23 @@ DepotTithe is an independent, open-source (MIT) Windows desktop utility for disc
 Requires Windows 11 x64 and the [.NET 10 SDK](https://dotnet.microsoft.com/).
 
 ```powershell
-# Build the solution
-dotnet build DepotTithe.sln
+# Build and run all unit + live Windows integration tests
+dotnet test DepotTithe.sln --configuration Release
 
-# Run all unit and Windows integration tests
-dotnet test DepotTithe.sln
-
-# Inspect environment prerequisites (read-only)
+# Read-only diagnostics, Steam discovery, and dry-run planning
 dotnet run --project src/DepotTithe.Cli -- doctor
-
-# Discover installed Steam libraries and games (read-only)
 dotnet run --project src/DepotTithe.Cli -- scan
-
-# Inspect a specific Steam AppID in detail (read-only)
 dotnet run --project src/DepotTithe.Cli -- info <appid>
+dotnet run --project src/DepotTithe.Cli -- plan <appid> [--skip-incompressible-ext]
+dotnet run --project src/DepotTithe.Cli -- history [--appid <appid>]
 
-# Run the disposable NTFS compression/restoration & SHA-256 self-test
+# Operator-confirmed game compression & restoration (requires --confirm)
+dotnet run --project src/DepotTithe.Cli -- compress <appid> --confirm [--algorithm LZX] [--backend wof|compact] [--skip-incompressible-ext]
+dotnet run --project src/DepotTithe.Cli -- restore <appid> --confirm [--backend wof|compact]
+
+# Disposable NTFS validation & backend benchmark (never touches Steam)
 dotnet run --project src/DepotTithe.Cli -- self-test
+dotnet run --project src/DepotTithe.Cli -- benchmark
 ```
 
 All CLI commands also accept `--json` for structured output.

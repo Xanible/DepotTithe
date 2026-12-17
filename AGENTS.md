@@ -30,10 +30,12 @@ DepotTithe/
 ## Architectural Decisions
 
 1. **Strict Core vs. Windows Separation**:
-   - `DepotTithe.Core` targets `net10.0` with no P/Invoke or registry calls. It owns Valve KeyValues parsing, Steam library/manifest modeling, path-containment rules, SHA-256 verification helpers, and operation reporting models.
-   - `DepotTithe.Windows` targets `net10.0-windows` (`SupportedOSPlatformVersion` 10.0.17763.0) and encapsulates Win32 P/Invoke (`WofIsExternalFile`, `GetCompressedFileSizeW`, `GetFileInformationByHandle`, `GetFileInformationByHandleEx`, `FindFirstFileW`, `GetVolumeInformationW`, `GetDiskFreeSpaceW`), supervised `compact.exe` execution, and read-only Steam registry lookups.
-2. **Supervised File-Level `compact.exe` Execution**:
-   - Rather than passing `/S` to `compact.exe` and letting an external tool blindly walk directories, DepotTithe enumerates directories itself without following junctions, symlinks, or unapproved reparse points, skips multiply-linked hardlinks (`nNumberOfLinks > 1`), validates root containment, and passes concrete approved file paths to `C:\Windows\System32\compact.exe` via `ProcessStartInfo.ArgumentList` (`UseShellExecute = false`).
+   - `DepotTithe.Core` targets `net10.0` with no P/Invoke or registry calls. It owns Valve KeyValues parsing, Steam library/manifest modeling, path-containment rules, DT-003 pre-flight planning/orchestration, local JSONL audit logging, SHA-256 verification helpers, and operation reporting models.
+   - `DepotTithe.Windows` targets `net10.0-windows` and encapsulates Win32 P/Invoke (`WofIsExternalFile`, `DeviceIoControl` with `FSCTL_SET_EXTERNAL_BACKING` / `FSCTL_DELETE_EXTERNAL_BACKING`, `GetCompressedFileSizeW`, `GetFileInformationByHandle`, `GetFileInformationByHandleEx`, `FindFirstFileW`, `GetVolumeInformationW`, `GetDiskFreeSpaceW`, `QueryFullProcessImageNameW`), both `WofNativeBackend` and supervised `CompactExeBackend`, safe NTFS traversal, running-process guards, and read-only Steam registry lookups.
+2. **Dual Compression Backends with Identical Safety Invariants**:
+   - `WofNativeBackend` (default for DT-003) uses documented Win32 `FSCTL_SET_EXTERNAL_BACKING` (`0x0009030C`) and `FSCTL_DELETE_EXTERNAL_BACKING` (`0x00090314`) directly in-process with bounded parallelism, cancellation, and progress reporting.
+   - `CompactExeBackend` invokes `C:\Windows\System32\compact.exe` per validated file via `ProcessStartInfo.ArgumentList` (`UseShellExecute = false`), never passing `/S`, `/CompactOs`, or `/WinDir`.
+   - Both backends operate strictly on files enumerated by DepotTithe's non-following NTFS walker (skipping junctions, file/directory symlinks, unapproved reparse points, and multiply-linked hardlinks with `nNumberOfLinks > 1`).
 3. **True WOF Compression Inspection**:
    - Compression state is never inferred solely from `FileAttributes.Compressed`. DepotTithe inspects `WofIsExternalFile` (`WofUtil.dll`), reparse tags (`IO_REPARSE_TAG_WOF = 0x80000017` vs path-redirection tags), `GetCompressedFileSizeW`, and `FileStreamInfo` / `FileStandardInfo` allocation sizes.
 4. **Untrusted Metadata Handling**:
@@ -50,7 +52,7 @@ Every contributor and coding agent **must** uphold these invariants:
 5. **Skip multiply-linked files (`nNumberOfLinks > 1`)** until explicit hardlink semantics are designed and verified.
 6. **Never automatically elevate privileges** (no UAC prompts, no `runas` verbs).
 7. **Invoke system executables without shell interpolation**: always use `UseShellExecute = false`, explicit `System32` path, and `ArgumentList`.
-8. **Restrict mutating operations during DT-001/DT-002 to disposable test fixtures**: never compress an actual Steam game installation without explicit operator authorization and the DT-003 operational guardrails.
+8. **Require explicit operator confirmation (`--confirm`) and passing pre-flight checks before mutating any installed Steam game**: automated tests, `self-test`, and `benchmark` must remain strictly restricted to disposable test fixtures.
 9. **Report failures and measurement limitations honestly**: never mask partial failures, permission denials, or mocked vs. live Windows execution.
 
 ## Build & Test Instructions

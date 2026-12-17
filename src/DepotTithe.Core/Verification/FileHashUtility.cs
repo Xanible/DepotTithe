@@ -12,7 +12,7 @@ public static class FileHashUtility
             filePath,
             FileMode.Open,
             FileAccess.Read,
-            FileShare.Read | FileShare.Delete,
+            FileShare.ReadWrite | FileShare.Delete,
             bufferSize: 1024 * 128,
             FileOptions.SequentialScan);
 
@@ -28,7 +28,7 @@ public static class FileHashUtility
             filePath,
             FileMode.Open,
             FileAccess.Read,
-            FileShare.Read | FileShare.Delete,
+            FileShare.ReadWrite | FileShare.Delete,
             bufferSize: 1024 * 128,
             FileOptions.Asynchronous | FileOptions.SequentialScan);
 

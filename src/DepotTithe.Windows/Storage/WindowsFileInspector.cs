@@ -7,7 +7,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace DepotTithe.Windows.Storage;
 
-public sealed class WindowsFileInspector
+public sealed class WindowsFileInspector : IDirectoryInspector
 {
     public bool IsWofApiAvailable(out string detail)
     {
