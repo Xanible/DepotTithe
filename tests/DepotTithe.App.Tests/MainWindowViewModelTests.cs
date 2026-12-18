@@ -96,6 +96,48 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
+    public async Task InspectAllValidGamesAsync_InspectsEveryValidGameAndSupportsSorting()
+    {
+        FakeAppService service = new();
+        FakeConfirmation confirmation = new(confirmResult: true);
+        MainWindowViewModel vm = new(service, confirmation);
+
+        await vm.InitializeAsync();
+        await vm.InspectAllValidGamesAsync();
+
+        Assert.Equal(2, vm.InspectedGameCount);
+        Assert.All(vm.FilteredGames, g =>
+        {
+            Assert.True(g.IsInspected);
+            Assert.True(g.HasEstimate);
+        });
+
+        vm.SelectedSortOption = vm.SortOptions.First(o => o.Mode == RosterSortMode.LargestFirst);
+        Assert.Equal(200u, vm.FilteredGames[0].AppId); // Beta Game (2 GB) before Alpha Game (1 GB)
+
+        vm.SelectedSortOption = vm.SortOptions.First(o => o.Mode == RosterSortMode.Name);
+        Assert.Equal(100u, vm.FilteredGames[0].AppId); // Alpha Game before Beta Game
+    }
+
+    [Fact]
+    public void GameListItemViewModel_PartiallyCompressedGame_DisplaysPartialBadge()
+    {
+        SteamGameEntry entry = new(100, "Patched Game", "Patched", @"D:\SteamLibrary\steamapps\common\Patched", @"D:\SteamLibrary", @"D:\SteamLibrary\steamapps\appmanifest_100.acf", 1_000_000_000, "101", 4, SteamGameStatus.Valid, false, 0, []);
+        GameListItemViewModel item = new(entry);
+
+        VolumeStorageInfo vol = new(@"D:\", "NTFS", 4096, true, 1_000_000_000_000, 500_000_000_000, 500_000_000_000);
+        FileStorageSnapshot wofFile = new(@"D:\SteamLibrary\steamapps\common\Patched\old.dat", "old.dat", FileAttributes.Normal, false, false, false, false, false, ReparsePointClassification.None, 0, 1, 1, 1, 500_000_000, 300_000_000, 300_000_000, 300_000_000, 1, false, CompressionBackingKind.WofFileProvider, 2u, WofCompressionAlgorithm.Lzx, 8u);
+        FileStorageSnapshot patchedFile = new(@"D:\SteamLibrary\steamapps\common\Patched\new.dat", "new.dat", FileAttributes.Normal, false, false, false, false, false, ReparsePointClassification.None, 0, 1, 1, 2, 500_000_000, 500_000_000, 500_000_000, 500_000_000, 1, false, CompressionBackingKind.Uncompressed, null, WofCompressionAlgorithm.None, null);
+
+        CompressibilityEstimate est = new(CompressibilityVerdict.HighPotential, "High potential", 500_000_000, 500_000_000, 1.0, 1, 262_144, 150_000_000, 0.30, TimeSpan.FromMilliseconds(10));
+        item.ApplyInspection(new DirectoryInspectionSummary(@"D:\SteamLibrary\steamapps\common\Patched", vol, [wofFile, patchedFile], []), est);
+
+        Assert.True(item.IsPartiallyCompressed);
+        Assert.Equal("PARTIAL", item.RosterBadgeText);
+        Assert.Equal("Warning", item.RosterBadgeKind);
+    }
+
+    [Fact]
     public void ByteFormat_FormatsBytesAndSignedDeltasCleanly()
     {
         Assert.Equal("512 B", ByteFormat.FormatBytes(512));
@@ -155,9 +197,13 @@ public sealed class MainWindowViewModelTests
 
         public Task<DirectoryInspectionSummary> InspectGameStorageAsync(string installPath, CancellationToken cancellationToken = default)
         {
-            long compressed = _compressedApp100 ? 600_000_000 : 1_000_000_000;
-            CompressionBackingKind backing = _compressedApp100 ? CompressionBackingKind.WofFileProvider : CompressionBackingKind.Uncompressed;
-            WofCompressionAlgorithm algo = _compressedApp100 ? WofCompressionAlgorithm.Lzx : WofCompressionAlgorithm.None;
+            long logical = installPath.Contains("BetaGame", StringComparison.OrdinalIgnoreCase)
+                ? 2_000_000_000
+                : 1_000_000_000;
+            bool isCompressed = _compressedApp100 && installPath.Contains("AlphaGame", StringComparison.OrdinalIgnoreCase);
+            long compressed = isCompressed ? 600_000_000 : logical;
+            CompressionBackingKind backing = isCompressed ? CompressionBackingKind.WofFileProvider : CompressionBackingKind.Uncompressed;
+            WofCompressionAlgorithm algo = isCompressed ? WofCompressionAlgorithm.Lzx : WofCompressionAlgorithm.None;
 
             FileStorageSnapshot file = new(
                 Path.Combine(installPath, "pak0.dat"),
@@ -166,16 +212,16 @@ public sealed class MainWindowViewModelTests
                 false, false, false, false, false,
                 ReparsePointClassification.None,
                 0, 1, 1, 1,
-                1_000_000_000,
+                logical,
                 compressed,
                 compressed,
                 compressed,
                 1,
                 false,
                 backing,
-                _compressedApp100 ? 2u : null,
+                isCompressed ? 2u : null,
                 algo,
-                _compressedApp100 ? 8u : null);
+                isCompressed ? 8u : null);
 
             VolumeStorageInfo vol = new(@"D:\", "NTFS", 4096, true, 1_000_000_000_000, 500_000_000_000, 500_000_000_000);
             return Task.FromResult(new DirectoryInspectionSummary(installPath, vol, [file], []));

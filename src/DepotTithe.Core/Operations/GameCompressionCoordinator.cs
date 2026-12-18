@@ -197,6 +197,26 @@ public sealed class GameCompressionCoordinator
                 $"Volume '{volume.RootPath}' is NTFS (cluster {volume.ClusterSizeBytes} B) with compression support."));
         }
 
+        if (options.Operation == CompactOperationKind.Compress)
+        {
+            List<string> directStorageDlls = inspection.Files
+                .Select(f => Path.GetFileName(f.FullPath))
+                .Where(name =>
+                    string.Equals(name, "dstorage.dll", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(name, "dstoragecore.dll", StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (directStorageDlls.Count > 0)
+            {
+                checks.Add(new PreflightCheckResult(
+                    "DIRECTSTORAGE_DETECTED",
+                    PreflightCheckStatus.Warning,
+                    $"DirectStorage runtime detected ({string.Join(", ", directStorageDlls)}). WOF compression may reduce NVMe asset-streaming performance."));
+            }
+        }
+
         // Partition eligible files into planned vs already-in-state vs excluded-by-extension.
         List<FileStorageSnapshot> plannedFiles = [];
         List<FileStorageSnapshot> excludedByExt = [];

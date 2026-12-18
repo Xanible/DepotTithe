@@ -6,6 +6,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>DepotTithe</AssemblyName>
     <RootNamespace>DepotTithe.App</RootNamespace>
+    <ApplicationIcon>Assets\DepotTithe.ico</ApplicationIcon>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
 

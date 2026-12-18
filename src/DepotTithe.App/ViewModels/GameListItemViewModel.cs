@@ -69,6 +69,19 @@ public sealed class GameListItemViewModel : ObservableObject
 
     public bool IsInspected => Inspection is not null;
     public bool HasWofCompression => (Inspection?.WofCompressedFileCount ?? 0) > 0;
+    public long EstimatedReclaimableBytes => Estimate?.EstimatedReclaimableBytes ?? 0;
+
+    /// <summary>
+    /// True when a title has WOF-compressed files AND still has substantial uncompressed reclaimable bytes
+    /// (for example after a Steam game patch decompressed updated files).
+    /// </summary>
+    public bool IsPartiallyCompressed =>
+        HasWofCompression &&
+        Estimate is
+        {
+            Verdict: CompressibilityVerdict.HighPotential or CompressibilityVerdict.ModeratePotential,
+            EstimatedReclaimableBytes: >= 10L * 1024 * 1024,
+        };
 
     public long LogicalBytes => Inspection?.TotalLogicalSizeBytes ?? Entry.ManifestInstalledSizeBytes ?? 0;
     public long CompressedBytes => Inspection?.TotalCompressedSizeBytes ?? LogicalBytes;
@@ -124,9 +137,28 @@ public sealed class GameListItemViewModel : ObservableObject
                 return "READY";
             }
 
-            return SavingsBytes > 0
-                ? $"-{ByteFormat.FormatPercent(SavingsRatio)}"
-                : "UNCOMP";
+            if (IsPartiallyCompressed)
+            {
+                return "PARTIAL";
+            }
+
+            if (SavingsBytes > 0)
+            {
+                return $"-{ByteFormat.FormatPercent(SavingsRatio)}";
+            }
+
+            if (Estimate is not null)
+            {
+                return Estimate.Verdict switch
+                {
+                    CompressibilityVerdict.HighPotential => $"EST ~{Estimate.EstimatedSavingsPercent:F0}%",
+                    CompressibilityVerdict.ModeratePotential => $"EST ~{Estimate.EstimatedSavingsPercent:F0}%",
+                    CompressibilityVerdict.LowPotential => $"LOW ~{Estimate.EstimatedSavingsPercent:F0}%",
+                    _ => "UNCOMP",
+                };
+            }
+
+            return "UNCOMP";
         }
     }
 
@@ -139,9 +171,24 @@ public sealed class GameListItemViewModel : ObservableObject
                 return Status == SteamGameStatus.MissingInstallDirectory ? "Warning" : "Danger";
             }
 
+            if (IsPartiallyCompressed)
+            {
+                return "Warning";
+            }
+
             if (IsInspected && SavingsBytes > 0)
             {
                 return "Success";
+            }
+
+            if (Estimate is not null)
+            {
+                return Estimate.Verdict switch
+                {
+                    CompressibilityVerdict.HighPotential => "Success",
+                    CompressibilityVerdict.LowPotential => "Warning",
+                    _ => "Neutral",
+                };
             }
 
             return "Neutral";
@@ -156,11 +203,15 @@ public sealed class GameListItemViewModel : ObservableObject
             if (SetProperty(ref _estimate, value))
             {
                 OnPropertyChanged(nameof(HasEstimate));
+                OnPropertyChanged(nameof(EstimatedReclaimableBytes));
+                OnPropertyChanged(nameof(IsPartiallyCompressed));
                 OnPropertyChanged(nameof(EstimateVerdictBadge));
                 OnPropertyChanged(nameof(EstimateVerdictKind));
                 OnPropertyChanged(nameof(EstimateHeadline));
                 OnPropertyChanged(nameof(EstimateSummary));
                 OnPropertyChanged(nameof(EstimateCoverageDetail));
+                OnPropertyChanged(nameof(RosterBadgeText));
+                OnPropertyChanged(nameof(RosterBadgeKind));
             }
         }
     }
@@ -215,6 +266,7 @@ public sealed class GameListItemViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(IsInspected));
         OnPropertyChanged(nameof(HasWofCompression));
+        OnPropertyChanged(nameof(IsPartiallyCompressed));
         OnPropertyChanged(nameof(LogicalBytes));
         OnPropertyChanged(nameof(CompressedBytes));
         OnPropertyChanged(nameof(AllocationBytes));

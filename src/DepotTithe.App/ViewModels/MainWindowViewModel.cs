@@ -24,6 +24,15 @@ public enum WorkspaceTab
     Environment = 2,
 }
 
+public enum RosterSortMode
+{
+    Name = 0,
+    LargestFirst = 1,
+    BestPotential = 2,
+    MostReclaimed = 3,
+}
+
+public sealed record SortOption(RosterSortMode Mode, string Label);
 public sealed record AlgorithmOption(WofCompressionAlgorithm Algorithm, string Label, string Description);
 public sealed record BackendOption(CompressionBackendKind Backend, string Label, string Description);
 
@@ -42,6 +51,7 @@ public sealed class MainWindowViewModel : ObservableObject
 
     private string _searchQuery = string.Empty;
     private RosterFilterMode _filterMode = RosterFilterMode.ValidOnly;
+    private SortOption _selectedSortOption;
     private WorkspaceTab _activeTab = WorkspaceTab.InspectPlan;
     private AlgorithmOption _selectedAlgorithm;
     private BackendOption _selectedBackend;
@@ -76,10 +86,20 @@ public sealed class MainWindowViewModel : ObservableObject
             new(CompressionBackendKind.CompactExe, "CompactExe (Supervised)", "Per-file System32 compact.exe fallback"),
         ];
 
+        SortOptions =
+        [
+            new(RosterSortMode.Name, "Sort: Name (A–Z)"),
+            new(RosterSortMode.LargestFirst, "Sort: Largest First"),
+            new(RosterSortMode.BestPotential, "Sort: Est. Savings"),
+            new(RosterSortMode.MostReclaimed, "Sort: Most Reclaimed"),
+        ];
+
         _selectedAlgorithm = AlgorithmOptions[0];
         _selectedBackend = BackendOptions[0];
+        _selectedSortOption = SortOptions[0];
 
         RefreshAllCommand = new AsyncRelayCommand(RefreshAllAsync, () => !IsBusy);
+        InspectAllValidGamesCommand = new AsyncRelayCommand(InspectAllValidGamesAsync, () => !IsBusy && _allGames.Any(g => g.CanInspect));
         InspectSelectedGameCommand = new AsyncRelayCommand(InspectSelectedGameAsync, () => !IsBusy && SelectedGame?.CanInspect == true);
         DryRunPlanCommand = new AsyncRelayCommand(() => RunPlanAsync(CompactOperationKind.Compress), () => !IsBusy && SelectedGame is not null);
         DryRunRestorePlanCommand = new AsyncRelayCommand(() => RunPlanAsync(CompactOperationKind.Decompress), () => !IsBusy && SelectedGame is not null);
@@ -92,6 +112,7 @@ public sealed class MainWindowViewModel : ObservableObject
 
     public IReadOnlyList<AlgorithmOption> AlgorithmOptions { get; }
     public IReadOnlyList<BackendOption> BackendOptions { get; }
+    public IReadOnlyList<SortOption> SortOptions { get; }
 
     public ObservableCollection<GameListItemViewModel> FilteredGames { get; } = [];
     public ObservableCollection<PreflightCheckItemViewModel> PlanChecks { get; } = [];
@@ -101,6 +122,7 @@ public sealed class MainWindowViewModel : ObservableObject
     public ObservableCollection<SteamLibraryInfo> Libraries { get; } = [];
 
     public AsyncRelayCommand RefreshAllCommand { get; }
+    public AsyncRelayCommand InspectAllValidGamesCommand { get; }
     public AsyncRelayCommand InspectSelectedGameCommand { get; }
     public AsyncRelayCommand DryRunPlanCommand { get; }
     public AsyncRelayCommand DryRunRestorePlanCommand { get; }
@@ -248,6 +270,18 @@ public sealed class MainWindowViewModel : ObservableObject
     {
         get => FilterMode == RosterFilterMode.IssuesOnly;
         set { if (value) FilterMode = RosterFilterMode.IssuesOnly; }
+    }
+
+    public SortOption SelectedSortOption
+    {
+        get => _selectedSortOption;
+        set
+        {
+            if (SetProperty(ref _selectedSortOption, value))
+            {
+                ApplyRosterFilter();
+            }
+        }
     }
 
     public WorkspaceTab ActiveTab
@@ -502,6 +536,66 @@ public sealed class MainWindowViewModel : ObservableObject
         }
     }
 
+    public async Task InspectAllValidGamesAsync()
+    {
+        List<GameListItemViewModel> targets = _allGames.Where(g => g.CanInspect && !string.IsNullOrWhiteSpace(g.ResolvedInstallPath)).ToList();
+        if (targets.Count == 0)
+        {
+            return;
+        }
+
+        using CancellationTokenSource cts = BeginOperation(mutating: false, $"Inspecting {targets.Count:N0} valid Steam titles (read-only)...");
+        int completed = 0;
+        int errors = 0;
+        try
+        {
+            foreach (GameListItemViewModel game in targets)
+            {
+                cts.Token.ThrowIfCancellationRequested();
+                game.IsInspecting = true;
+                ProgressDetail = $"Inspecting {completed + 1:N0}/{targets.Count:N0}: {game.Name}...";
+                try
+                {
+                    DirectoryInspectionSummary summary = await _service.InspectGameStorageAsync(game.ResolvedInstallPath!, cts.Token).ConfigureAwait(true);
+                    CompressibilityEstimate estimate = await _service.EstimateCompressibilityAsync(summary.Files, cts.Token).ConfigureAwait(true);
+                    game.ApplyInspection(summary, estimate);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception)
+                {
+                    errors++;
+                }
+                finally
+                {
+                    game.IsInspecting = false;
+                }
+
+                completed++;
+                ProgressPercent = Math.Clamp(completed * 100.0 / targets.Count, 0.0, 100.0);
+                NotifyTelemetryChanged();
+            }
+
+            ApplyRosterFilter(SelectedGame?.AppId);
+            long totalEstReclaimable = targets.Sum(g => g.EstimatedReclaimableBytes);
+            StatusMessage = $"Inspected {completed:N0} titles ({errors} error(s)) · Current reclaimed: {TotalInspectedSavedDisplay} · Est. additional potential: ~{ByteFormat.FormatBytes(totalEstReclaimable)}.";
+            ProgressDetail = $"Library inspection complete ({completed:N0}/{targets.Count:N0}).";
+            ProgressPercent = 100;
+        }
+        catch (OperationCanceledException)
+        {
+            ApplyRosterFilter(SelectedGame?.AppId);
+            StatusMessage = $"Batch inspection cancelled after {completed:N0}/{targets.Count:N0} titles.";
+            ProgressDetail = "Cancelled.";
+        }
+        finally
+        {
+            EndOperation(cts);
+        }
+    }
+
     public async Task<GameOperationPlan?> RunPlanAsync(CompactOperationKind operation)
     {
         GameListItemViewModel? game = SelectedGame;
@@ -717,10 +811,28 @@ public sealed class MainWindowViewModel : ObservableObject
                 g.LibraryPath.Contains(query, StringComparison.OrdinalIgnoreCase));
         }
 
-        List<GameListItemViewModel> ordered = filtered
-            .OrderByDescending(g => g.IsValid)
-            .ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        IOrderedEnumerable<GameListItemViewModel> orderedQuery = SelectedSortOption.Mode switch
+        {
+            RosterSortMode.LargestFirst => filtered
+                .OrderByDescending(g => g.IsValid)
+                .ThenByDescending(g => g.LogicalBytes)
+                .ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase),
+            RosterSortMode.BestPotential => filtered
+                .OrderByDescending(g => g.IsValid)
+                .ThenByDescending(g => g.EstimatedReclaimableBytes)
+                .ThenByDescending(g => g.LogicalBytes)
+                .ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase),
+            RosterSortMode.MostReclaimed => filtered
+                .OrderByDescending(g => g.IsValid)
+                .ThenByDescending(g => g.SavingsBytes)
+                .ThenByDescending(g => g.LogicalBytes)
+                .ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase),
+            _ => filtered
+                .OrderByDescending(g => g.IsValid)
+                .ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase),
+        };
+
+        List<GameListItemViewModel> ordered = orderedQuery.ToList();
 
         FilteredGames.Clear();
         foreach (GameListItemViewModel item in ordered)
@@ -801,6 +913,7 @@ public sealed class MainWindowViewModel : ObservableObject
     private void RaiseCommandStates()
     {
         RefreshAllCommand.RaiseCanExecuteChanged();
+        InspectAllValidGamesCommand.RaiseCanExecuteChanged();
         InspectSelectedGameCommand.RaiseCanExecuteChanged();
         DryRunPlanCommand.RaiseCanExecuteChanged();
         DryRunRestorePlanCommand.RaiseCanExecuteChanged();

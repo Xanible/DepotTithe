@@ -178,6 +178,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
           </Grid.RowDefinitions>
 
@@ -187,9 +188,10 @@
               <Border Width="3" Height="12" Background="{StaticResource OmnissiahBrass}" CornerRadius="1" Margin="0,0,7,0" />
               <TextBlock Style="{StaticResource SectionTitle}" Text="STEAM LIBRARY ROSTER" />
             </StackPanel>
-            <TextBlock Text="{Binding RosterCountSummary}" HorizontalAlignment="Right"
-                       FontFamily="{StaticResource MonoFont}" FontSize="10.5"
-                       Foreground="{StaticResource CogTextMuted}" VerticalAlignment="Center" />
+            <Button Style="{StaticResource BrassButton}" Content="Inspect All"
+                    Command="{Binding InspectAllValidGamesCommand}"
+                    HorizontalAlignment="Right" Padding="9,3" FontSize="10.5"
+                    ToolTip="Run read-only storage inspection and offline compressibility sampling across all valid titles" />
           </Grid>
 
           <!-- Search Box -->
@@ -214,15 +216,26 @@
           </Grid>
 
           <!-- Filter Chips -->
-          <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,10">
-            <RadioButton Style="{StaticResource ForgeFilterChip}" GroupName="RosterFilters" Content="Valid" IsChecked="{Binding IsFilterValidOnly}" Margin="0,0,6,0" />
-            <RadioButton Style="{StaticResource ForgeFilterChip}" GroupName="RosterFilters" Content="All" IsChecked="{Binding IsFilterAll}" Margin="0,0,6,0" />
-            <RadioButton Style="{StaticResource ForgeFilterChip}" GroupName="RosterFilters" Content="WOF" IsChecked="{Binding IsFilterCompressedOnly}" Margin="0,0,6,0" />
-            <RadioButton Style="{StaticResource ForgeFilterChip}" GroupName="RosterFilters" Content="Issues" IsChecked="{Binding IsFilterIssuesOnly}" />
-          </StackPanel>
+          <Grid Grid.Row="2" Margin="0,0,0,8">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+              <RadioButton Style="{StaticResource ForgeFilterChip}" GroupName="RosterFilters" Content="Valid" IsChecked="{Binding IsFilterValidOnly}" Margin="0,0,5,0" />
+              <RadioButton Style="{StaticResource ForgeFilterChip}" GroupName="RosterFilters" Content="All" IsChecked="{Binding IsFilterAll}" Margin="0,0,5,0" />
+              <RadioButton Style="{StaticResource ForgeFilterChip}" GroupName="RosterFilters" Content="WOF" IsChecked="{Binding IsFilterCompressedOnly}" Margin="0,0,5,0" />
+              <RadioButton Style="{StaticResource ForgeFilterChip}" GroupName="RosterFilters" Content="Issues" IsChecked="{Binding IsFilterIssuesOnly}" />
+            </StackPanel>
+            <TextBlock Text="{Binding RosterCountSummary}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                       FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{StaticResource CogTextMuted}" />
+          </Grid>
+
+          <!-- Sort Selector -->
+          <ComboBox Grid.Row="3" Style="{StaticResource ForgeComboBox}"
+                    ItemsSource="{Binding SortOptions}"
+                    SelectedItem="{Binding SelectedSortOption}"
+                    DisplayMemberPath="Label"
+                    Margin="0,0,0,10" />
 
           <!-- Game Roster List -->
-          <ListBox Grid.Row="3" Style="{StaticResource IndustrialListBox}"
+          <ListBox Grid.Row="4" Style="{StaticResource IndustrialListBox}"
                    ItemsSource="{Binding FilteredGames}"
                    SelectedItem="{Binding SelectedGame}">
             <ListBox.ItemTemplate>

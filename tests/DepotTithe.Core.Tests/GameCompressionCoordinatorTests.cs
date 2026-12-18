@@ -102,6 +102,19 @@ public sealed class GameCompressionCoordinatorTests
     }
 
     [Fact]
+    public void CreatePlan_DirectStorageRuntimePresent_EmitsNonBlockingWarning()
+    {
+        TestHarness harness = CreateValidHarness(auditPath: null, includeDirectStorageDll: true);
+
+        GameOperationPlan compressPlan = harness.Coordinator.CreatePlan(100, new GameOperationOptions(CompactOperationKind.Compress));
+        Assert.True(compressPlan.CanProceed);
+        Assert.Contains(compressPlan.PreflightChecks, c => c.Code == "DIRECTSTORAGE_DETECTED" && c.Status == PreflightCheckStatus.Warning);
+
+        GameOperationPlan restorePlan = harness.Coordinator.CreatePlan(100, new GameOperationOptions(CompactOperationKind.Decompress));
+        Assert.DoesNotContain(restorePlan.PreflightChecks, c => c.Code == "DIRECTSTORAGE_DETECTED");
+    }
+
+    [Fact]
     public async Task AuditLogStore_AppendsFiltersAndToleratesCorruptLines()
     {
         string tempAudit = Path.Combine(Path.GetTempPath(), $"DepotTithe-Audit-{Guid.NewGuid():N}.jsonl");
@@ -137,7 +150,8 @@ public sealed class GameCompressionCoordinatorTests
         string? auditPath,
         RunningProcessCheckResult? processResult = null,
         VolumeStorageInfo? volume = null,
-        uint stateFlags = 4u)
+        uint stateFlags = 4u,
+        bool includeDirectStorageDll = false)
     {
         string steamRoot = PathSafety.NormalizePath(@"C:\FakeSteam");
         string gamePath = Path.Combine(steamRoot, "steamapps", "common", "SampleGame");
@@ -151,6 +165,11 @@ public sealed class GameCompressionCoordinatorTests
             new(Path.Combine(gamePath, "data.bin"), "data.bin", FileAttributes.Normal, false, false, false, false, false, ReparsePointClassification.None, 0, 1, 1, 1, 1_048_576, 1_048_576, 1_048_576, 1_048_576, 1, false, CompressionBackingKind.Uncompressed, null, WofCompressionAlgorithm.None, null),
             new(Path.Combine(gamePath, "logo.png"), "logo.png", FileAttributes.Normal, false, false, false, false, false, ReparsePointClassification.None, 0, 1, 1, 2, 262_144, 262_144, 262_144, 262_144, 1, false, CompressionBackingKind.Uncompressed, null, WofCompressionAlgorithm.None, null),
         ];
+
+        if (includeDirectStorageDll)
+        {
+            files.Add(new(Path.Combine(gamePath, "dstorage.dll"), "dstorage.dll", FileAttributes.Normal, false, false, false, false, false, ReparsePointClassification.None, 0, 1, 1, 3, 131_072, 131_072, 131_072, 131_072, 1, false, CompressionBackingKind.Uncompressed, null, WofCompressionAlgorithm.None, null));
+        }
 
         StubDirectoryInspector inspector = new(new DirectoryInspectionSummary(gamePath, vol, files, []));
         StubProcessGuard procGuard = new(processResult ?? new RunningProcessCheckResult(false, []));
