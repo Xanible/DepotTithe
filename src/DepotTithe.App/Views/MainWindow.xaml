@@ -4,6 +4,7 @@
         xmlns:conv="clr-namespace:DepotTithe.App.Converters"
         xmlns:vm="clr-namespace:DepotTithe.App.ViewModels"
         Title="DepotTithe"
+        Icon="pack://application:,,,/Assets/DepotTithe.ico"
         Width="1200"
         Height="800"
         MinWidth="960"

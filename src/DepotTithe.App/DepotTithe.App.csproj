@@ -11,6 +11,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Resource Include="Assets\DepotTithe.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\DepotTithe.Core\DepotTithe.Core.csproj" />
     <ProjectReference Include="..\DepotTithe.Windows\DepotTithe.Windows.csproj" />
     <InternalsVisibleTo Include="DepotTithe.App.Tests" />
