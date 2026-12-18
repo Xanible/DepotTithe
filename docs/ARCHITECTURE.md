@@ -6,7 +6,7 @@ DepotTithe is structured around a strict boundary between pure domain logic (`De
 
 ```text
 +---------------------------------------------------+
-|  DepotTithe.Cli (DT-001–DT-003) / Future WPF App  |
+|  DepotTithe.App (WPF MVVM)  |  DepotTithe.Cli     |
 +------------------------+--------------------------+
                          |
          +---------------+---------------+

@@ -1,0 +1,77 @@
+<Window x:Class="DepotTithe.App.Views.ConfirmOperationDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DepotTithe — Confirm Operation"
+        Width="560"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource ObsidianBg}"
+        Foreground="{StaticResource CogTextPrimary}"
+        FontFamily="{StaticResource PrimaryFont}">
+
+  <Border Margin="16" Style="{StaticResource ForgeCard}">
+    <StackPanel>
+      <!-- Header -->
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+        <Border Width="3" Height="14" Background="{StaticResource MarsCrimson}" CornerRadius="1" Margin="0,0,8,0" VerticalAlignment="Center" />
+        <TextBlock x:Name="TitleHeader" Style="{StaticResource SectionTitle}" Text="OPERATOR AUTHORIZATION REQUIRED" VerticalAlignment="Center" />
+      </StackPanel>
+
+      <TextBlock x:Name="SubtitleText"
+                 FontSize="15" FontWeight="Bold" Foreground="{StaticResource CogTextPrimary}"
+                 TextWrapping="Wrap" Margin="0,0,0,12" />
+
+      <!-- Details Well -->
+      <Border Style="{StaticResource ForgeWell}" Margin="0,0,0,12">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="150" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+
+          <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource MutedLabel}" Text="Operation" Margin="0,3" />
+          <TextBlock Grid.Row="0" Grid.Column="1" x:Name="OperationText" Style="{StaticResource MonoReadout}" Foreground="{StaticResource AmberBright}" FontWeight="Bold" Margin="0,3" />
+
+          <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource MutedLabel}" Text="Backend / Algorithm" Margin="0,3" />
+          <TextBlock Grid.Row="1" Grid.Column="1" x:Name="EngineText" Style="{StaticResource MonoReadout}" Margin="0,3" />
+
+          <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource MutedLabel}" Text="Target Directory" Margin="0,3" />
+          <TextBlock Grid.Row="2" Grid.Column="1" x:Name="PathText" Style="{StaticResource MonoReadout}" FontSize="11" TextWrapping="Wrap" Margin="0,3" />
+
+          <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource MutedLabel}" Text="Planned Files" Margin="0,3" />
+          <TextBlock Grid.Row="3" Grid.Column="1" x:Name="FileCountText" Style="{StaticResource MonoReadout}" Margin="0,3" />
+
+          <TextBlock Grid.Row="4" Grid.Column="0" Style="{StaticResource MutedLabel}" Text="Safety Skips" Margin="0,3" />
+          <TextBlock Grid.Row="4" Grid.Column="1" x:Name="SkipCountText" Style="{StaticResource MonoReadout}" Margin="0,3" />
+
+          <TextBlock Grid.Row="5" Grid.Column="0" Style="{StaticResource MutedLabel}" Text="Volume Headroom" Margin="0,3" />
+          <TextBlock Grid.Row="5" Grid.Column="1" x:Name="HeadroomText" Style="{StaticResource MonoReadout}" Margin="0,3" />
+        </Grid>
+      </Border>
+
+      <!-- Safety Invariants Notice -->
+      <Border Background="{StaticResource BrassBg}" BorderBrush="{StaticResource BorderBrass}"
+              BorderThickness="1" CornerRadius="4" Padding="10,8" Margin="0,0,0,14">
+        <TextBlock Text="Safety invariants active: Steam manifests are never edited, files are never deleted, junctions/symlinks and multiply-linked hardlinks are skipped, and every executed operation is recorded to your local audit log."
+                   FontSize="11.5" Foreground="{StaticResource CogTextPrimary}" TextWrapping="Wrap" />
+      </Border>
+
+      <!-- Action Buttons -->
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button Style="{StaticResource GhostButton}" Content="Cancel" Width="105" Margin="0,0,10,0"
+                IsCancel="True" Click="OnCancelClick" />
+        <Button x:Name="ConfirmButton" Style="{StaticResource PrimaryButton}" Content="Confirm &amp; Execute"
+                MinWidth="150" IsDefault="True" Click="OnConfirmClick" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

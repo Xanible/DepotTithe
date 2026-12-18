@@ -2,7 +2,7 @@
 
 DepotTithe is an independent, open-source (MIT) Windows desktop utility for discovering installed Steam games and reducing their physical NTFS storage footprint through native Windows transparent filesystem compression (WOF / LZX).
 
-> **Project Status:** Milestones **DT-001 (Compression Validation)**, **DT-002 (Read-Only Steam Discovery)**, and **DT-003 (Controlled Game Compression Engine)** are implemented and verified via CLI and automated tests. Game compression and restoration require explicit `--confirm` authorization and pass strict pre-flight safety checks.
+> **Project Status:** Milestones **DT-001 (Compression Validation)**, **DT-002 (Read-Only Steam Discovery)**, **DT-003 (Controlled Game Compression Engine)**, and **DT-004 (WPF + MVVM Desktop Application)** are implemented and verified. Game compression and restoration require explicit confirmation (`--confirm` in CLI or confirmation dialog in WPF) and pass strict pre-flight safety checks.
 
 ## Design Priorities
 
@@ -17,8 +17,11 @@ DepotTithe is an independent, open-source (MIT) Windows desktop utility for disc
 Requires Windows 11 x64 and the [.NET 10 SDK](https://dotnet.microsoft.com/).
 
 ```powershell
-# Build and run all unit + live Windows integration tests
+# Build and run all unit, Windows integration, and WPF ViewModel tests
 dotnet test DepotTithe.sln --configuration Release
+
+# Launch the WPF desktop application
+dotnet run --project src/DepotTithe.App --configuration Release
 
 # Read-only diagnostics, Steam discovery, and dry-run planning
 dotnet run --project src/DepotTithe.Cli -- doctor

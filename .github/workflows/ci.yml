@@ -29,3 +29,6 @@ jobs:
 
       - name: Test Windows Integration
         run: dotnet test tests/DepotTithe.Windows.Tests/DepotTithe.Windows.Tests.csproj --configuration Release --no-build --verbosity normal
+
+      - name: Test WPF App ViewModels
+        run: dotnet test tests/DepotTithe.App.Tests/DepotTithe.App.Tests.csproj --configuration Release --no-build --verbosity normal

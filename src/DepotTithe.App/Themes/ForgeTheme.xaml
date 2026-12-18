@@ -1,0 +1,551 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- Signature Obsidian / Steel / Mars Crimson / Omnissiah Brass Palette -->
+  <Color x:Key="ObsidianBgColor">#0B0D10</Color>
+  <Color x:Key="PanelSurfaceColor">#13171D</Color>
+  <Color x:Key="PanelTopHighlightColor">#181D25</Color>
+  <Color x:Key="ControlWellColor">#1A2029</Color>
+  <Color x:Key="ControlWellHoverColor">#232B36</Color>
+  <Color x:Key="DeepWellColor">#090B0E</Color>
+  <Color x:Key="BorderSteelColor">#27303C</Color>
+  <Color x:Key="BorderDeepColor">#1F2630</Color>
+  <Color x:Key="BorderBrassColor">#6B5228</Color>
+
+  <Color x:Key="MarsCrimsonColor">#C81E2B</Color>
+  <Color x:Key="MarsCrimsonHoverColor">#E02836</Color>
+  <Color x:Key="MarsCrimsonBorderColor">#E03846</Color>
+  <Color x:Key="MarsCrimsonSoftColor">#271317</Color>
+
+  <Color x:Key="OmnissiahBrassColor">#D4A03C</Color>
+  <Color x:Key="AmberBrightColor">#F2B84B</Color>
+  <Color x:Key="BrassBgColor">#251E12</Color>
+  <Color x:Key="BrassBgHoverColor">#362A16</Color>
+
+  <Color x:Key="PhosphorGreenColor">#5BA87A</Color>
+  <Color x:Key="PhosphorGreenBgColor">#13261C</Color>
+  <Color x:Key="WarningAmberColor">#E0A53A</Color>
+  <Color x:Key="WarningAmberBgColor">#2B2111</Color>
+  <Color x:Key="DangerRedColor">#E04652</Color>
+  <Color x:Key="DangerRedBgColor">#2E1418</Color>
+
+  <Color x:Key="CogTextPrimaryColor">#ECEFF4</Color>
+  <Color x:Key="CogTextSecondaryColor">#9AA5B4</Color>
+  <Color x:Key="CogTextMutedColor">#667385</Color>
+
+  <SolidColorBrush x:Key="ObsidianBg" Color="{StaticResource ObsidianBgColor}" />
+  <SolidColorBrush x:Key="PanelSurface" Color="{StaticResource PanelSurfaceColor}" />
+  <SolidColorBrush x:Key="ControlWell" Color="{StaticResource ControlWellColor}" />
+  <SolidColorBrush x:Key="ControlWellHover" Color="{StaticResource ControlWellHoverColor}" />
+  <SolidColorBrush x:Key="DeepWell" Color="{StaticResource DeepWellColor}" />
+  <SolidColorBrush x:Key="BorderSteel" Color="{StaticResource BorderSteelColor}" />
+  <SolidColorBrush x:Key="BorderDeep" Color="{StaticResource BorderDeepColor}" />
+  <SolidColorBrush x:Key="BorderBrass" Color="{StaticResource BorderBrassColor}" />
+
+  <SolidColorBrush x:Key="MarsCrimson" Color="{StaticResource MarsCrimsonColor}" />
+  <SolidColorBrush x:Key="MarsCrimsonHover" Color="{StaticResource MarsCrimsonHoverColor}" />
+  <SolidColorBrush x:Key="MarsCrimsonBorder" Color="{StaticResource MarsCrimsonBorderColor}" />
+  <SolidColorBrush x:Key="MarsCrimsonSoft" Color="{StaticResource MarsCrimsonSoftColor}" />
+
+  <SolidColorBrush x:Key="OmnissiahBrass" Color="{StaticResource OmnissiahBrassColor}" />
+  <SolidColorBrush x:Key="AmberBright" Color="{StaticResource AmberBrightColor}" />
+  <SolidColorBrush x:Key="BrassBg" Color="{StaticResource BrassBgColor}" />
+  <SolidColorBrush x:Key="BrassBgHover" Color="{StaticResource BrassBgHoverColor}" />
+
+  <SolidColorBrush x:Key="PhosphorGreen" Color="{StaticResource PhosphorGreenColor}" />
+  <SolidColorBrush x:Key="PhosphorGreenBg" Color="{StaticResource PhosphorGreenBgColor}" />
+  <SolidColorBrush x:Key="WarningAmber" Color="{StaticResource WarningAmberColor}" />
+  <SolidColorBrush x:Key="WarningAmberBg" Color="{StaticResource WarningAmberBgColor}" />
+  <SolidColorBrush x:Key="DangerRed" Color="{StaticResource DangerRedColor}" />
+  <SolidColorBrush x:Key="DangerRedBg" Color="{StaticResource DangerRedBgColor}" />
+
+  <SolidColorBrush x:Key="CogTextPrimary" Color="{StaticResource CogTextPrimaryColor}" />
+  <SolidColorBrush x:Key="CogTextSecondary" Color="{StaticResource CogTextSecondaryColor}" />
+  <SolidColorBrush x:Key="CogTextMuted" Color="{StaticResource CogTextMutedColor}" />
+
+  <LinearGradientBrush x:Key="PanelSurfaceGradient" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#161B22" Offset="0.0" />
+    <GradientStop Color="#12161C" Offset="1.0" />
+  </LinearGradientBrush>
+
+  <FontFamily x:Key="PrimaryFont">Segoe UI</FontFamily>
+  <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Courier New</FontFamily>
+
+  <!-- Card & Well Container Styles -->
+  <Style x:Key="ForgeCard" TargetType="Border">
+    <Setter Property="Background" Value="{StaticResource PanelSurfaceGradient}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderSteel}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="14" />
+  </Style>
+
+  <Style x:Key="ForgeWell" TargetType="Border">
+    <Setter Property="Background" Value="{StaticResource DeepWell}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderDeep}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="10,8" />
+  </Style>
+
+  <Style x:Key="MetricWell" TargetType="Border">
+    <Setter Property="Background" Value="{StaticResource ControlWell}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderSteel}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="11,8" />
+  </Style>
+
+  <!-- Typography Styles -->
+  <Style x:Key="SectionTitle" TargetType="TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource OmnissiahBrass}" />
+    <Setter Property="FontFamily" Value="{StaticResource PrimaryFont}" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+
+  <Style x:Key="MonoReadout" TargetType="TextBlock">
+    <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    <Setter Property="Foreground" Value="{StaticResource CogTextPrimary}" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+
+  <Style x:Key="MutedLabel" TargetType="TextBlock">
+    <Setter Property="FontFamily" Value="{StaticResource PrimaryFont}" />
+    <Setter Property="Foreground" Value="{StaticResource CogTextSecondary}" />
+    <Setter Property="FontSize" Value="11.5" />
+  </Style>
+
+  <!-- Button Styles -->
+  <Style x:Key="BaseForgeButton" TargetType="Button">
+    <Setter Property="FontFamily" Value="{StaticResource PrimaryFont}" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Bd"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="4"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Bd" Property="Opacity" Value="0.42" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource BaseForgeButton}">
+    <Setter Property="Background" Value="{StaticResource MarsCrimson}" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+    <Setter Property="BorderBrush" Value="{StaticResource MarsCrimsonBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="15,8" />
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+        <Setter Property="Background" Value="{StaticResource MarsCrimsonHover}" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
+  <Style x:Key="BrassButton" TargetType="Button" BasedOn="{StaticResource BaseForgeButton}">
+    <Setter Property="Background" Value="{StaticResource BrassBg}" />
+    <Setter Property="Foreground" Value="{StaticResource OmnissiahBrass}" />
+    <Setter Property="BorderBrush" Value="{StaticResource OmnissiahBrass}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="14,8" />
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+        <Setter Property="Background" Value="{StaticResource BrassBgHover}" />
+        <Setter Property="Foreground" Value="{StaticResource AmberBright}" />
+        <Setter Property="BorderBrush" Value="{StaticResource AmberBright}" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
+  <Style x:Key="GhostButton" TargetType="Button" BasedOn="{StaticResource BaseForgeButton}">
+    <Setter Property="Background" Value="{StaticResource ControlWell}" />
+    <Setter Property="Foreground" Value="{StaticResource CogTextPrimary}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderSteel}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="12,7" />
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+        <Setter Property="Background" Value="{StaticResource ControlWellHover}" />
+        <Setter Property="BorderBrush" Value="{StaticResource BorderBrass}" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
+  <Style x:Key="DangerSubtleButton" TargetType="Button" BasedOn="{StaticResource BaseForgeButton}">
+    <Setter Property="Background" Value="{StaticResource ControlWell}" />
+    <Setter Property="Foreground" Value="{StaticResource CogTextSecondary}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderSteel}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="12,7" />
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+        <Setter Property="Background" Value="#3B181E" />
+        <Setter Property="Foreground" Value="#FF8792" />
+        <Setter Property="BorderBrush" Value="{StaticResource MarsCrimson}" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
+  <!-- Filter & Navigation Pill RadioButton Style -->
+  <Style x:Key="ForgeTabRadio" TargetType="RadioButton">
+    <Setter Property="Foreground" Value="{StaticResource CogTextSecondary}" />
+    <Setter Property="Background" Value="{StaticResource ControlWell}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderSteel}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="FontFamily" Value="{StaticResource PrimaryFont}" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Padding" Value="12,6" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="Bd"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="4"
+                  Padding="{TemplateBinding Padding}">
+            <Grid>
+              <Border x:Name="Indicator" Width="3" CornerRadius="1"
+                      Background="{StaticResource OmnissiahBrass}"
+                      HorizontalAlignment="Left" Margin="-8,1,0,1" Visibility="Collapsed" />
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Grid>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{StaticResource ControlWellHover}" />
+              <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource BorderBrass}" />
+              <Setter Property="Foreground" Value="{StaticResource CogTextPrimary}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{StaticResource MarsCrimsonSoft}" />
+              <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource MarsCrimson}" />
+              <Setter TargetName="Indicator" Property="Visibility" Value="Visible" />
+              <Setter Property="Foreground" Value="{StaticResource CogTextPrimary}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="ForgeFilterChip" TargetType="RadioButton">
+    <Setter Property="Foreground" Value="{StaticResource CogTextSecondary}" />
+    <Setter Property="Background" Value="{StaticResource ControlWell}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderSteel}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Padding" Value="9,4" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="Bd"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="4"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{StaticResource ControlWellHover}" />
+              <Setter Property="Foreground" Value="{StaticResource CogTextPrimary}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{StaticResource BrassBg}" />
+              <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource OmnissiahBrass}" />
+              <Setter Property="Foreground" Value="{StaticResource AmberBright}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- TextBox -->
+  <Style x:Key="ForgeTextBox" TargetType="TextBox">
+    <Setter Property="Background" Value="{StaticResource DeepWell}" />
+    <Setter Property="Foreground" Value="{StaticResource CogTextPrimary}" />
+    <Setter Property="CaretBrush" Value="{StaticResource OmnissiahBrass}" />
+    <Setter Property="SelectionBrush" Value="{StaticResource MarsCrimson}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderSteel}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="9,6" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="TextBox">
+          <Border x:Name="Bd"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="4">
+            <ScrollViewer x:Name="PART_ContentHost" Margin="0" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource OmnissiahBrass}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- CheckBox -->
+  <Style x:Key="ForgeCheckBox" TargetType="CheckBox">
+    <Setter Property="Foreground" Value="{StaticResource CogTextPrimary}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="CheckBox">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Border x:Name="Box" Width="16" Height="16" CornerRadius="3"
+                    Background="{StaticResource DeepWell}"
+                    BorderBrush="{StaticResource BorderSteel}" BorderThickness="1"
+                    VerticalAlignment="Center" Margin="0,0,8,0">
+              <Path x:Name="CheckMark" Data="M3,8 L6.5,11.5 L13,4.5"
+                    Stroke="{StaticResource ObsidianBg}" StrokeThickness="2"
+                    StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                    Visibility="Collapsed" />
+            </Border>
+            <ContentPresenter VerticalAlignment="Center" />
+          </StackPanel>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Box" Property="Background" Value="{StaticResource OmnissiahBrass}" />
+              <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource AmberBright}" />
+              <Setter TargetName="CheckMark" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource OmnissiahBrass}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- ComboBox (Dark Machined) -->
+  <Style x:Key="ForgeComboBox" TargetType="ComboBox">
+    <Setter Property="Background" Value="{StaticResource DeepWell}" />
+    <Setter Property="Foreground" Value="{StaticResource CogTextPrimary}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderSteel}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="9,6" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ComboBox">
+          <Grid>
+            <ToggleButton x:Name="ToggleButton"
+                          Focusable="False"
+                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                          ClickMode="Press">
+              <ToggleButton.Template>
+                <ControlTemplate TargetType="ToggleButton">
+                  <Border x:Name="Bd"
+                          Background="{StaticResource DeepWell}"
+                          BorderBrush="{StaticResource BorderSteel}"
+                          BorderThickness="1"
+                          CornerRadius="4"
+                          Padding="10,6">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="18" />
+                      </Grid.ColumnDefinitions>
+                      <Path Grid.Column="1" Data="M0,0 L4,4 L8,0" Stroke="{StaticResource OmnissiahBrass}"
+                            StrokeThickness="1.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                      <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource OmnissiahBrass}" />
+                    </Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </ToggleButton.Template>
+            </ToggleButton>
+            <ContentPresenter IsHitTestVisible="False"
+                              Content="{TemplateBinding SelectionBoxItem}"
+                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                              Margin="10,6,26,6"
+                              VerticalAlignment="Center"
+                              HorizontalAlignment="Left" />
+            <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
+                   AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+              <Border Margin="0,3,0,0"
+                      MinWidth="{TemplateBinding ActualWidth}"
+                      MaxHeight="240"
+                      Background="{StaticResource PanelSurface}"
+                      BorderBrush="{StaticResource BorderBrass}"
+                      BorderThickness="1"
+                      CornerRadius="4"
+                      Padding="3">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                  <StackPanel IsItemsHost="True" />
+                </ScrollViewer>
+              </Border>
+            </Popup>
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="ItemContainerStyle">
+      <Setter.Value>
+        <Style TargetType="ComboBoxItem">
+          <Setter Property="Foreground" Value="{StaticResource CogTextPrimary}" />
+          <Setter Property="Background" Value="Transparent" />
+          <Setter Property="Padding" Value="8,6" />
+          <Setter Property="Template">
+            <Setter.Value>
+              <ControlTemplate TargetType="ComboBoxItem">
+                <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="3" Padding="{TemplateBinding Padding}">
+                  <ContentPresenter />
+                </Border>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsHighlighted" Value="True">
+                    <Setter TargetName="Bd" Property="Background" Value="{StaticResource ControlWellHover}" />
+                  </Trigger>
+                  <Trigger Property="IsSelected" Value="True">
+                    <Setter TargetName="Bd" Property="Background" Value="{StaticResource BrassBg}" />
+                    <Setter Property="Foreground" Value="{StaticResource AmberBright}" />
+                  </Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Style>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Industrial Game Roster ListBox -->
+  <Style x:Key="IndustrialListBox" TargetType="ListBox">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="ScrollViewer.CanContentScroll" Value="False" />
+    <Setter Property="ItemContainerStyle">
+      <Setter.Value>
+        <Style TargetType="ListBoxItem">
+          <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+          <Setter Property="Margin" Value="0,0,4,6" />
+          <Setter Property="Padding" Value="0" />
+          <Setter Property="Cursor" Value="Hand" />
+          <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+          <Setter Property="Template">
+            <Setter.Value>
+              <ControlTemplate TargetType="ListBoxItem">
+                <Border x:Name="Card"
+                        Background="{StaticResource ControlWell}"
+                        BorderBrush="{StaticResource BorderSteel}"
+                        BorderThickness="1"
+                        CornerRadius="5"
+                        Padding="10,8">
+                  <Grid>
+                    <Border x:Name="ActiveStrip" Width="3" CornerRadius="1.5"
+                            Background="{StaticResource OmnissiahBrass}"
+                            HorizontalAlignment="Left" Margin="-10,-1,0,-1" Visibility="Collapsed" />
+                    <ContentPresenter />
+                  </Grid>
+                </Border>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Card" Property="Background" Value="{StaticResource ControlWellHover}" />
+                    <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource BorderBrass}" />
+                  </Trigger>
+                  <Trigger Property="IsSelected" Value="True">
+                    <Setter TargetName="Card" Property="Background" Value="{StaticResource MarsCrimsonSoft}" />
+                    <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource MarsCrimson}" />
+                    <Setter TargetName="ActiveStrip" Property="Visibility" Value="Visible" />
+                  </Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Style>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- ProgressBar (Machined Crimson/Brass) -->
+  <Style x:Key="ForgeProgressBar" TargetType="ProgressBar">
+    <Setter Property="Height" Value="8" />
+    <Setter Property="Background" Value="{StaticResource DeepWell}" />
+    <Setter Property="Foreground" Value="{StaticResource OmnissiahBrass}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderSteel}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ProgressBar">
+          <Border Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="4">
+            <Grid x:Name="PART_Track" ClipToBounds="True">
+              <Border x:Name="PART_Indicator"
+                      HorizontalAlignment="Left"
+                      CornerRadius="3"
+                      Background="{TemplateBinding Foreground}" />
+            </Grid>
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Subtle Dark ScrollBar -->
+  <Style TargetType="ScrollBar">
+    <Setter Property="Width" Value="8" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ScrollBar">
+          <Grid Background="Transparent">
+            <Track x:Name="PART_Track" IsDirectionReversed="True">
+              <Track.Thumb>
+                <Thumb>
+                  <Thumb.Template>
+                    <ControlTemplate TargetType="Thumb">
+                      <Border x:Name="ThumbBd" Background="#2B3442" CornerRadius="4" Margin="1" />
+                      <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                          <Setter TargetName="ThumbBd" Property="Background" Value="{StaticResource BorderBrass}" />
+                        </Trigger>
+                      </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                  </Thumb.Template>
+                </Thumb>
+              </Track.Thumb>
+            </Track>
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+</ResourceDictionary>
