@@ -29,7 +29,8 @@ public enum RosterSortMode
     Name = 0,
     LargestFirst = 1,
     BestPotential = 2,
-    MostReclaimed = 3,
+    BestPercent = 3,
+    MostReclaimed = 4,
 }
 
 public sealed record SortOption(RosterSortMode Mode, string Label)
@@ -54,6 +55,7 @@ public sealed class MainWindowViewModel : ObservableObject
     private readonly List<GameListItemViewModel> _allGames = [];
 
     private CancellationTokenSource? _activeOperationCts;
+    private CancellationTokenSource? _autoInspectCts;
     private EnvironmentSnapshot? _environment;
     private SteamDiscoveryReport? _lastDiscovery;
     private GameListItemViewModel? _selectedGame;
@@ -100,9 +102,10 @@ public sealed class MainWindowViewModel : ObservableObject
         SortOptions =
         [
             new(RosterSortMode.Name, "Sort: Name (A–Z)"),
-            new(RosterSortMode.LargestFirst, "Sort: Largest First"),
-            new(RosterSortMode.BestPotential, "Sort: Est. Savings"),
-            new(RosterSortMode.MostReclaimed, "Sort: Most Reclaimed"),
+            new(RosterSortMode.LargestFirst, "Sort: Size (Largest First)"),
+            new(RosterSortMode.BestPotential, "Sort: Est. Savings (Most Space)"),
+            new(RosterSortMode.BestPercent, "Sort: Est. Savings (Highest %)"),
+            new(RosterSortMode.MostReclaimed, "Sort: Space Saved (Compressed)"),
         ];
 
         _selectedAlgorithm = AlgorithmOptions[0];
@@ -176,6 +179,11 @@ public sealed class MainWindowViewModel : ObservableObject
                 if (FilterHistoryBySelectedGame)
                 {
                     _ = RefreshHistoryAsync();
+                }
+
+                if (value is not null && value.CanInspect && !value.IsInspected && !IsBusy)
+                {
+                    _ = AutoInspectGameAsync(value);
                 }
             }
         }
@@ -515,6 +523,63 @@ public sealed class MainWindowViewModel : ObservableObject
         {
             EndOperation(cts);
         }
+
+        if (SelectedGame is { CanInspect: true, IsInspected: false } initialGame && !IsBusy)
+        {
+            await AutoInspectGameAsync(initialGame).ConfigureAwait(true);
+        }
+    }
+
+    private async Task AutoInspectGameAsync(GameListItemViewModel game)
+    {
+        if (!game.CanInspect || game.IsInspected || string.IsNullOrWhiteSpace(game.ResolvedInstallPath))
+        {
+            return;
+        }
+
+        _autoInspectCts?.Cancel();
+        _autoInspectCts?.Dispose();
+        CancellationTokenSource cts = new();
+        _autoInspectCts = cts;
+
+        game.IsInspecting = true;
+        try
+        {
+            DirectoryInspectionSummary summary = await _service.InspectGameStorageAsync(game.ResolvedInstallPath, cts.Token).ConfigureAwait(true);
+            CompressibilityEstimate estimate = await _service.EstimateCompressibilityAsync(summary.Files, cts.Token).ConfigureAwait(true);
+
+            if (cts.Token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            game.ApplyInspection(summary, estimate);
+            NotifyTelemetryChanged();
+
+            // Only re-sort roster if current sort order depends on inspected values;
+            // avoid jumping rows under the user's cursor while browsing alphabetically.
+            if (SelectedSortOption.Mode is RosterSortMode.BestPotential or RosterSortMode.BestPercent or RosterSortMode.MostReclaimed)
+            {
+                ApplyRosterFilter(SelectedGame?.AppId);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // User switched selection; ignore silently.
+        }
+        catch (Exception)
+        {
+            // Keep UI responsive on inaccessible folders; manual Inspect surfaces detailed errors.
+        }
+        finally
+        {
+            game.IsInspecting = false;
+            if (ReferenceEquals(_autoInspectCts, cts))
+            {
+                _autoInspectCts = null;
+                cts.Dispose();
+            }
+        }
     }
 
     public async Task InspectSelectedGameAsync()
@@ -835,22 +900,25 @@ public sealed class MainWindowViewModel : ObservableObject
         IOrderedEnumerable<GameListItemViewModel> orderedQuery = SelectedSortOption.Mode switch
         {
             RosterSortMode.LargestFirst => filtered
-                .OrderByDescending(g => g.IsValid)
-                .ThenByDescending(g => g.LogicalBytes)
+                .OrderByDescending(g => g.LogicalBytes)
                 .ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase),
             RosterSortMode.BestPotential => filtered
-                .OrderByDescending(g => g.IsValid)
+                .OrderByDescending(g => g.IsInspected)
                 .ThenByDescending(g => g.EstimatedReclaimableBytes)
                 .ThenByDescending(g => g.LogicalBytes)
                 .ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase),
+            RosterSortMode.BestPercent => filtered
+                .OrderByDescending(g => g.IsInspected)
+                .ThenByDescending(g => g.EstimatedSavingsPercent)
+                .ThenByDescending(g => g.EstimatedReclaimableBytes)
+                .ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase),
             RosterSortMode.MostReclaimed => filtered
-                .OrderByDescending(g => g.IsValid)
+                .OrderByDescending(g => g.SavingsBytes > 0)
                 .ThenByDescending(g => g.SavingsBytes)
                 .ThenByDescending(g => g.LogicalBytes)
                 .ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase),
             _ => filtered
-                .OrderByDescending(g => g.IsValid)
-                .ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase),
+                .OrderBy(g => g.Name, StringComparer.OrdinalIgnoreCase),
         };
 
         List<GameListItemViewModel> ordered = orderedQuery.ToList();

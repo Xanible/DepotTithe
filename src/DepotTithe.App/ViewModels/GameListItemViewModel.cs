@@ -63,6 +63,8 @@ public sealed class GameListItemViewModel : ObservableObject
             if (SetProperty(ref _isInspecting, value))
             {
                 OnPropertyChanged(nameof(RosterBadgeText));
+                OnPropertyChanged(nameof(HeroSavingsValue));
+                OnPropertyChanged(nameof(FootprintProjectionLine));
             }
         }
     }
@@ -70,6 +72,7 @@ public sealed class GameListItemViewModel : ObservableObject
     public bool IsInspected => Inspection is not null;
     public bool HasWofCompression => (Inspection?.WofCompressedFileCount ?? 0) > 0;
     public long EstimatedReclaimableBytes => Estimate?.EstimatedReclaimableBytes ?? 0;
+    public double EstimatedSavingsPercent => Estimate?.EstimatedSavingsPercent ?? 0.0;
 
     /// <summary>
     /// True when a title has WOF-compressed files AND still has substantial uncompressed reclaimable bytes
@@ -89,26 +92,168 @@ public sealed class GameListItemViewModel : ObservableObject
     public long DataStreamAllocationBytes => Inspection?.TotalDataStreamAllocationBytes ?? LogicalBytes;
     public long SavingsBytes => IsInspected ? Math.Max(0, LogicalBytes - CompressedBytes) : 0;
     public double SavingsRatio => IsInspected && LogicalBytes > 0 ? (double)SavingsBytes / LogicalBytes : 0.0;
-    public double CompressedFillPercent => IsInspected && LogicalBytes > 0
-        ? Math.Clamp((double)CompressedBytes / LogicalBytes * 100.0, 0.0, 100.0)
-        : 100.0;
+    public long ProjectedAfterBytes => Math.Max(0, CompressedBytes - EstimatedReclaimableBytes);
 
-    public string LogicalSizeDisplay => IsInspected ? ByteFormat.FormatBytes(LogicalBytes) : "Not inspected";
-    public string CompressedSizeDisplay => IsInspected ? ByteFormat.FormatBytes(CompressedBytes) : "Not inspected";
-    public string AllocationSizeDisplay => IsInspected ? ByteFormat.FormatBytes(AllocationBytes) : "Not inspected";
+    /// <summary>
+    /// Primary visual bar fill percentage:
+    /// - When compressed: actual on-disk compressed percentage of logical size.
+    /// - When uncompressed + estimated: projected on-disk percentage after LZX (so the remaining gap visually shows potential savings).
+    /// - Otherwise: 100%.
+    /// </summary>
+    public double CompressedFillPercent
+    {
+        get
+        {
+            if (!IsInspected || LogicalBytes <= 0)
+            {
+                return 100.0;
+            }
+
+            if (SavingsBytes > 0)
+            {
+                return Math.Clamp((double)CompressedBytes / LogicalBytes * 100.0, 0.0, 100.0);
+            }
+
+            if (Estimate is not null && EstimatedReclaimableBytes > 0)
+            {
+                return Math.Clamp((double)ProjectedAfterBytes / LogicalBytes * 100.0, 0.0, 100.0);
+            }
+
+            return 100.0;
+        }
+    }
+
+    public string LogicalSizeDisplay => IsInspected ? ByteFormat.FormatBytes(LogicalBytes) : "Inspecting...";
+    public string CompressedSizeDisplay => IsInspected ? ByteFormat.FormatBytes(CompressedBytes) : "—";
+    public string AllocationSizeDisplay => IsInspected ? ByteFormat.FormatBytes(AllocationBytes) : "—";
     public string SavingsDisplay => IsInspected
         ? (SavingsBytes > 0 ? $"{ByteFormat.FormatBytes(SavingsBytes)} ({ByteFormat.FormatPercent(SavingsRatio)})" : "0 B (0.0%)")
-        : "Not inspected";
+        : "—";
+
+    /// <summary>
+    /// Context-aware 4th hero stat in the Storage Footprint card:
+    /// shows actual Space Saved when compressed, or Est. Potential Savings when uncompressed.
+    /// </summary>
+    public string HeroSavingsLabel => SavingsBytes > 0 ? "Space Saved" : "Est. Potential Savings";
+
+    public string HeroSavingsValue
+    {
+        get
+        {
+            if (IsInspecting && !IsInspected)
+            {
+                return "Sampling...";
+            }
+
+            if (!IsInspected)
+            {
+                return "Not scanned";
+            }
+
+            if (SavingsBytes > 0)
+            {
+                return $"{ByteFormat.FormatBytes(SavingsBytes)} ({ByteFormat.FormatPercent(SavingsRatio)})";
+            }
+
+            if (Estimate is not null)
+            {
+                return Estimate.EstimatedReclaimableBytes > 0
+                    ? $"~{ByteFormat.FormatBytes(Estimate.EstimatedReclaimableBytes)} (~{Estimate.EstimatedSavingsPercent:F1}%)"
+                    : "Minimal (~0%)";
+            }
+
+            return "0 B";
+        }
+    }
+
+    public string HeroSavingsKind
+    {
+        get
+        {
+            if (!IsInspected)
+            {
+                return "Neutral";
+            }
+
+            if (SavingsBytes > 0)
+            {
+                return "Success";
+            }
+
+            return Estimate?.Verdict switch
+            {
+                CompressibilityVerdict.HighPotential => "Success",
+                CompressibilityVerdict.ModeratePotential => "Accent",
+                CompressibilityVerdict.LowPotential => "Warning",
+                _ => "Neutral",
+            };
+        }
+    }
+
+    public string FootprintProjectionLine
+    {
+        get
+        {
+            if (IsInspecting && !IsInspected)
+            {
+                return "Inspecting files and sampling compressibility offline...";
+            }
+
+            if (!IsInspected)
+            {
+                return "Click Inspect (or Scan All) to measure real disk usage and estimate LZX savings.";
+            }
+
+            if (SavingsBytes > 0)
+            {
+                string extra = IsPartiallyCompressed
+                    ? $" · +{ByteFormat.FormatBytes(EstimatedReclaimableBytes)} more estimated from uncompressed files"
+                    : string.Empty;
+                return $"On disk: {ByteFormat.FormatBytes(LogicalBytes)} -> {ByteFormat.FormatBytes(CompressedBytes)} ({ByteFormat.FormatBytes(SavingsBytes)} / {ByteFormat.FormatPercent(SavingsRatio)} saved){extra}";
+            }
+
+            if (Estimate is not null)
+            {
+                return Estimate.Verdict switch
+                {
+                    CompressibilityVerdict.LowPotential =>
+                        $"Estimated with LZX: {ByteFormat.FormatBytes(LogicalBytes)} -> ~{ByteFormat.FormatBytes(ProjectedAfterBytes)} (~{ByteFormat.FormatBytes(EstimatedReclaimableBytes)} / ~{Estimate.EstimatedSavingsPercent:F1}% — archives look already compressed)",
+                    CompressibilityVerdict.HighPotential or CompressibilityVerdict.ModeratePotential =>
+                        $"Estimated with LZX: {ByteFormat.FormatBytes(LogicalBytes)} -> ~{ByteFormat.FormatBytes(ProjectedAfterBytes)} (save ~{ByteFormat.FormatBytes(EstimatedReclaimableBytes)} / ~{Estimate.EstimatedSavingsPercent:F1}%)",
+                    _ => $"Uncompressed on disk ({ByteFormat.FormatBytes(LogicalBytes)})",
+                };
+            }
+
+            return $"Uncompressed on disk ({ByteFormat.FormatBytes(LogicalBytes)})";
+        }
+    }
 
     public string FileBreakdownDisplay => Inspection is null
-        ? "Run Read-Only Inspection to measure live NTFS/WOF state."
+        ? string.Empty
         : $"{Inspection.TotalEligibleFiles:N0} files · {Inspection.WofCompressedFileCount:N0} WOF · {Inspection.NtfsClassicCompressedFileCount:N0} Classic · {Inspection.UncompressedFileCount:N0} Uncompressed · {Inspection.SkippedEntries.Count:N0} Skipped";
 
-    public string RosterSizeDisplay => IsInspected
-        ? (SavingsBytes > 0
-            ? $"{ByteFormat.FormatBytes(CompressedBytes)} / {ByteFormat.FormatBytes(LogicalBytes)}"
-            : ByteFormat.FormatBytes(LogicalBytes))
-        : ManifestSizeDisplay;
+    public string RosterSizeDisplay
+    {
+        get
+        {
+            if (!IsInspected)
+            {
+                return ManifestSizeDisplay;
+            }
+
+            if (SavingsBytes > 0)
+            {
+                return $"{ByteFormat.FormatBytes(CompressedBytes)} / {ByteFormat.FormatBytes(LogicalBytes)}";
+            }
+
+            if (Estimate is not null && Estimate.EstimatedReclaimableBytes > 0)
+            {
+                return $"{ByteFormat.FormatBytes(LogicalBytes)} · ~{Estimate.EstimatedSavingsPercent:F0}%";
+            }
+
+            return ByteFormat.FormatBytes(LogicalBytes);
+        }
+    }
 
     public string RosterBadgeText
     {
@@ -116,7 +261,7 @@ public sealed class GameListItemViewModel : ObservableObject
         {
             if (IsInspecting)
             {
-                return "SCANNING";
+                return "SCAN...";
             }
 
             if (!IsValid)
@@ -134,7 +279,7 @@ public sealed class GameListItemViewModel : ObservableObject
 
             if (!IsInspected)
             {
-                return "READY";
+                return "UNSCANNED";
             }
 
             if (IsPartiallyCompressed)
@@ -144,17 +289,17 @@ public sealed class GameListItemViewModel : ObservableObject
 
             if (SavingsBytes > 0)
             {
-                return $"-{ByteFormat.FormatPercent(SavingsRatio)}";
+                return $"-{ByteFormat.FormatBytes(SavingsBytes)}";
             }
 
             if (Estimate is not null)
             {
                 return Estimate.Verdict switch
                 {
-                    CompressibilityVerdict.HighPotential => $"EST ~{Estimate.EstimatedSavingsPercent:F0}%",
-                    CompressibilityVerdict.ModeratePotential => $"EST ~{Estimate.EstimatedSavingsPercent:F0}%",
+                    CompressibilityVerdict.HighPotential => $"~{ByteFormat.FormatBytes(EstimatedReclaimableBytes)}",
+                    CompressibilityVerdict.ModeratePotential => $"~{ByteFormat.FormatBytes(EstimatedReclaimableBytes)}",
                     CompressibilityVerdict.LowPotential => $"LOW ~{Estimate.EstimatedSavingsPercent:F0}%",
-                    _ => "UNCOMP",
+                    _ => "0 B EST",
                 };
             }
 
@@ -186,6 +331,7 @@ public sealed class GameListItemViewModel : ObservableObject
                 return Estimate.Verdict switch
                 {
                     CompressibilityVerdict.HighPotential => "Success",
+                    CompressibilityVerdict.ModeratePotential => "Accent",
                     CompressibilityVerdict.LowPotential => "Warning",
                     _ => "Neutral",
                 };
@@ -204,12 +350,20 @@ public sealed class GameListItemViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(HasEstimate));
                 OnPropertyChanged(nameof(EstimatedReclaimableBytes));
+                OnPropertyChanged(nameof(EstimatedSavingsPercent));
+                OnPropertyChanged(nameof(ProjectedAfterBytes));
+                OnPropertyChanged(nameof(CompressedFillPercent));
                 OnPropertyChanged(nameof(IsPartiallyCompressed));
+                OnPropertyChanged(nameof(HeroSavingsLabel));
+                OnPropertyChanged(nameof(HeroSavingsValue));
+                OnPropertyChanged(nameof(HeroSavingsKind));
+                OnPropertyChanged(nameof(FootprintProjectionLine));
                 OnPropertyChanged(nameof(EstimateVerdictBadge));
                 OnPropertyChanged(nameof(EstimateVerdictKind));
                 OnPropertyChanged(nameof(EstimateHeadline));
                 OnPropertyChanged(nameof(EstimateSummary));
                 OnPropertyChanged(nameof(EstimateCoverageDetail));
+                OnPropertyChanged(nameof(RosterSizeDisplay));
                 OnPropertyChanged(nameof(RosterBadgeText));
                 OnPropertyChanged(nameof(RosterBadgeKind));
             }
@@ -273,11 +427,16 @@ public sealed class GameListItemViewModel : ObservableObject
         OnPropertyChanged(nameof(DataStreamAllocationBytes));
         OnPropertyChanged(nameof(SavingsBytes));
         OnPropertyChanged(nameof(SavingsRatio));
+        OnPropertyChanged(nameof(ProjectedAfterBytes));
         OnPropertyChanged(nameof(CompressedFillPercent));
         OnPropertyChanged(nameof(LogicalSizeDisplay));
         OnPropertyChanged(nameof(CompressedSizeDisplay));
         OnPropertyChanged(nameof(AllocationSizeDisplay));
         OnPropertyChanged(nameof(SavingsDisplay));
+        OnPropertyChanged(nameof(HeroSavingsLabel));
+        OnPropertyChanged(nameof(HeroSavingsValue));
+        OnPropertyChanged(nameof(HeroSavingsKind));
+        OnPropertyChanged(nameof(FootprintProjectionLine));
         OnPropertyChanged(nameof(FileBreakdownDisplay));
         OnPropertyChanged(nameof(RosterSizeDisplay));
         OnPropertyChanged(nameof(RosterBadgeText));

@@ -115,8 +115,31 @@ public sealed class MainWindowViewModelTests
         vm.SelectedSortOption = vm.SortOptions.First(o => o.Mode == RosterSortMode.LargestFirst);
         Assert.Equal(200u, vm.FilteredGames[0].AppId); // Beta Game (2 GB) before Alpha Game (1 GB)
 
+        vm.SelectedSortOption = vm.SortOptions.First(o => o.Mode == RosterSortMode.BestPercent);
+        Assert.Equal(100u, vm.FilteredGames[0].AppId); // Alpha Game (~35%) before Beta Game (~10%)
+
+        vm.SelectedSortOption = vm.SortOptions.First(o => o.Mode == RosterSortMode.BestPotential);
+        Assert.Equal(100u, vm.FilteredGames[0].AppId); // Alpha Game (~350 MB) before Beta Game (~200 MB)
+
         vm.SelectedSortOption = vm.SortOptions.First(o => o.Mode == RosterSortMode.Name);
         Assert.Equal(100u, vm.FilteredGames[0].AppId); // Alpha Game before Beta Game
+    }
+
+    [Fact]
+    public async Task InitializeAsync_AutoInspectsInitialSelectedGameAndShowsHeroEstimate()
+    {
+        FakeAppService service = new();
+        FakeConfirmation confirmation = new(confirmResult: true);
+        MainWindowViewModel vm = new(service, confirmation);
+
+        await vm.InitializeAsync();
+
+        Assert.NotNull(vm.SelectedGame);
+        Assert.True(vm.SelectedGame!.IsInspected);
+        Assert.True(vm.SelectedGame.HasEstimate);
+        Assert.Equal("Est. Potential Savings", vm.SelectedGame.HeroSavingsLabel);
+        Assert.Contains("35.0%", vm.SelectedGame.HeroSavingsValue);
+        Assert.True(vm.SelectedGame.CompressedFillPercent < 70.0);
     }
 
     [Fact]
@@ -229,7 +252,8 @@ public sealed class MainWindowViewModelTests
 
         public Task<CompressibilityEstimate> EstimateCompressibilityAsync(IReadOnlyList<FileStorageSnapshot> files, CancellationToken cancellationToken = default)
         {
-            if (_compressedApp100)
+            bool isAlpha = files.Any(f => f.FullPath.Contains("AlphaGame", StringComparison.OrdinalIgnoreCase));
+            if (_compressedApp100 && isAlpha)
             {
                 return Task.FromResult(new CompressibilityEstimate(
                     CompressibilityVerdict.AlreadyCompressed,
@@ -237,10 +261,18 @@ public sealed class MainWindowViewModelTests
                     0, 0, 1.0, 0, 0, 0, 0.0, TimeSpan.FromMilliseconds(5)));
             }
 
+            if (isAlpha)
+            {
+                return Task.FromResult(new CompressibilityEstimate(
+                    CompressibilityVerdict.HighPotential,
+                    "High potential (~35.0% est.)",
+                    1_000_000_000, 1_000_000_000, 1.0, 1, 262_144, 350_000_000, 0.35, TimeSpan.FromMilliseconds(12)));
+            }
+
             return Task.FromResult(new CompressibilityEstimate(
-                CompressibilityVerdict.HighPotential,
-                "High potential (~35.0% est.)",
-                1_000_000_000, 1_000_000_000, 1.0, 1, 262_144, 350_000_000, 0.35, TimeSpan.FromMilliseconds(12)));
+                CompressibilityVerdict.ModeratePotential,
+                "Moderate potential (~10.0% est.)",
+                2_000_000_000, 2_000_000_000, 1.0, 1, 262_144, 200_000_000, 0.10, TimeSpan.FromMilliseconds(12)));
         }
 
         public async Task<GameOperationPlan> CreatePlanAsync(uint appId, GameOperationOptions options, CancellationToken cancellationToken = default)

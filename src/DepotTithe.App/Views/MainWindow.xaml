@@ -315,23 +315,31 @@
                     <Border Grid.Column="5" Width="1" Background="{StaticResource HairlineBorder}" Margin="14,2" />
 
                     <StackPanel Grid.Column="6">
-                      <TextBlock Style="{StaticResource StatLabel}" Text="Space Reclaimed" />
-                      <TextBlock Text="{Binding SelectedGame.SavingsDisplay}" FontFamily="{StaticResource MonoFont}"
-                                 FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource SavingsMint}" Margin="0,3,0,0" />
+                      <TextBlock Style="{StaticResource StatLabel}" Text="{Binding SelectedGame.HeroSavingsLabel}" />
+                      <TextBlock Text="{Binding SelectedGame.HeroSavingsValue}" FontFamily="{StaticResource MonoFont}"
+                                 FontSize="16" FontWeight="SemiBold"
+                                 Foreground="{Binding SelectedGame.HeroSavingsKind, Converter={StaticResource BadgeFg}}"
+                                 Margin="0,3,0,0" />
                     </StackPanel>
                   </Grid>
 
-                  <!-- Purposeful Footprint Visualization Bar -->
+                  <!-- Clear Plain-English Savings / Projection Headline -->
+                  <TextBlock Text="{Binding SelectedGame.FootprintProjectionLine}" FontSize="12.5" FontWeight="SemiBold"
+                             Foreground="{StaticResource TextPrimary}" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                  <!-- Purposeful Two-Zone Footprint Bar (Teal = On Disk / Projected, Mint Track = Reclaimed / Potential Savings) -->
                   <ProgressBar Style="{StaticResource CleanProgressBar}" Height="10"
                                Minimum="0" Maximum="100"
                                Value="{Binding SelectedGame.CompressedFillPercent, Mode=OneWay}"
+                               Background="#1D3A2B"
                                Foreground="{StaticResource AccentTeal}" Margin="0,0,0,8" />
 
-                  <TextBlock Text="{Binding SelectedGame.FileBreakdownDisplay}" FontSize="11.5"
-                             Foreground="{StaticResource TextSecondary}" />
+                  <TextBlock Text="{Binding SelectedGame.FileBreakdownDisplay}" FontSize="11"
+                             Foreground="{StaticResource TextSecondary}"
+                             Visibility="{Binding SelectedGame.IsInspected, Converter={StaticResource BoolToVis}}" />
 
-                  <!-- Integrated Offline Compressibility Estimate Strip -->
-                  <Border Margin="0,12,0,0" Style="{StaticResource RecessedStrip}" Padding="12,9"
+                  <!-- Offline Sample Confidence Detail Strip -->
+                  <Border Margin="0,10,0,0" Style="{StaticResource RecessedStrip}" Padding="11,8"
                           Visibility="{Binding SelectedGame.HasEstimate, Converter={StaticResource BoolToVis}}">
                     <Grid>
                       <Grid.ColumnDefinitions>
@@ -339,7 +347,7 @@
                         <ColumnDefinition Width="*" />
                       </Grid.ColumnDefinitions>
 
-                      <Border Grid.Column="0" CornerRadius="4" Padding="8,3" Margin="0,0,12,0" VerticalAlignment="Center"
+                      <Border Grid.Column="0" CornerRadius="4" Padding="8,3" Margin="0,0,10,0" VerticalAlignment="Center"
                               Background="{Binding SelectedGame.EstimateVerdictKind, Converter={StaticResource BadgeBg}}">
                         <TextBlock Text="{Binding SelectedGame.EstimateVerdictBadge}" FontFamily="{StaticResource MonoFont}"
                                    FontSize="10" FontWeight="SemiBold"
@@ -347,10 +355,8 @@
                       </Border>
 
                       <StackPanel Grid.Column="1">
-                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}"
-                                   Text="{Binding SelectedGame.EstimateHeadline}" />
-                        <TextBlock FontSize="11.5" Foreground="{StaticResource TextSecondary}"
-                                   Text="{Binding SelectedGame.EstimateSummary}" TextWrapping="Wrap" Margin="0,1,0,0" />
+                        <TextBlock FontSize="11.5" Foreground="{StaticResource TextPrimary}"
+                                   Text="{Binding SelectedGame.EstimateSummary}" TextWrapping="Wrap" />
                         <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{StaticResource TextMuted}"
                                    Text="{Binding SelectedGame.EstimateCoverageDetail}" Margin="0,2,0,0" />
                       </StackPanel>
