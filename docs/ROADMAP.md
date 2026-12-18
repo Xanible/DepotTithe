@@ -23,7 +23,7 @@
 
 ## Milestone DT-004 — WPF Desktop Application (Completed — Pending Operator Review)
 - Added `src/DepotTithe.App` (WPF + MVVM on .NET 10 Windows) consuming `DepotTithe.Core` and `DepotTithe.Windows` with zero external UI framework dependencies.
-- Styled in an Obsidian / Steel / Mars Crimson / Omnissiah Brass industrial instrument theme with native Windows 11 dark title bar (`DwmSetWindowAttribute`).
+- Styled with an independent dark charcoal / graphite and restrained slate-teal visual identity with a native Windows 11 dark title bar (`DwmSetWindowAttribute`).
 - Implemented read-only Steam library roster (search + status filters), per-game NTFS/WOF storage accounting, dry-run pre-flight plan inspection, explicit operator confirmation modal for Compress/Restore with live progress & cancellation, local JSONL Audit History viewer, and Environment & Diagnostics view.
 - Added `tests/DepotTithe.App.Tests` covering ViewModel discovery, filtering, pre-flight blocking, operator confirmation refusal, and confirmed execution state updates.
 

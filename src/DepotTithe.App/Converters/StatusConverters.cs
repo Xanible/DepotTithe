@@ -26,17 +26,18 @@ public sealed class BoolToVisibilityConverter : IValueConverter
         throw new NotSupportedException();
 }
 
-public sealed class BadgeBrushConverter : IValueConverter
+public sealed class StatusBadgeBrushConverter : IValueConverter
 {
-    private static readonly SolidColorBrush SuccessFg = CreateFrozen("#5BA87A");
-    private static readonly SolidColorBrush SuccessBg = CreateFrozen("#13261C");
-    private static readonly SolidColorBrush WarningFg = CreateFrozen("#E0A53A");
-    private static readonly SolidColorBrush WarningBg = CreateFrozen("#2B2111");
-    private static readonly SolidColorBrush DangerFg = CreateFrozen("#E04652");
-    private static readonly SolidColorBrush DangerBg = CreateFrozen("#2E1418");
-    private static readonly SolidColorBrush NeutralFg = CreateFrozen("#D4A03C");
-    private static readonly SolidColorBrush NeutralBg = CreateFrozen("#10141B");
-    private static readonly SolidColorBrush InfoFg = CreateFrozen("#9AA5B4");
+    private static readonly SolidColorBrush SuccessFg = CreateFrozen("#3FB978");
+    private static readonly SolidColorBrush SuccessBg = CreateFrozen("#14291E");
+    private static readonly SolidColorBrush WarningFg = CreateFrozen("#D99B38");
+    private static readonly SolidColorBrush WarningBg = CreateFrozen("#2A2213");
+    private static readonly SolidColorBrush DangerFg = CreateFrozen("#DC5B63");
+    private static readonly SolidColorBrush DangerBg = CreateFrozen("#2D171A");
+    private static readonly SolidColorBrush AccentFg = CreateFrozen("#4FD1C5");
+    private static readonly SolidColorBrush AccentBg = CreateFrozen("#182A2B");
+    private static readonly SolidColorBrush MutedFg = CreateFrozen("#9EA7B4");
+    private static readonly SolidColorBrush MutedBg = CreateFrozen("#21252F");
 
     public bool IsBackground { get; set; }
 
@@ -47,16 +48,17 @@ public sealed class BadgeBrushConverter : IValueConverter
             "Success" => IsBackground ? SuccessBg : SuccessFg,
             "Warning" => IsBackground ? WarningBg : WarningFg,
             "Danger" => IsBackground ? DangerBg : DangerFg,
+            "Accent" => IsBackground ? AccentBg : AccentFg,
             PreflightCheckStatus.Passed => IsBackground ? SuccessBg : SuccessFg,
             PreflightCheckStatus.Warning => IsBackground ? WarningBg : WarningFg,
             PreflightCheckStatus.Blocked => IsBackground ? DangerBg : DangerFg,
-            SteamDiagnosticSeverity.Info => IsBackground ? NeutralBg : InfoFg,
+            SteamDiagnosticSeverity.Info => IsBackground ? MutedBg : MutedFg,
             SteamDiagnosticSeverity.Warning => IsBackground ? WarningBg : WarningFg,
             SteamDiagnosticSeverity.Error => IsBackground ? DangerBg : DangerFg,
             bool b => b
                 ? (IsBackground ? SuccessBg : SuccessFg)
                 : (IsBackground ? DangerBg : DangerFg),
-            _ => IsBackground ? NeutralBg : NeutralFg,
+            _ => IsBackground ? MutedBg : MutedFg,
         };
     }
 

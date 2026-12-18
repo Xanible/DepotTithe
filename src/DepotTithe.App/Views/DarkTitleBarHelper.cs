@@ -11,10 +11,10 @@ internal static class DarkTitleBarHelper
     private const int DWMWA_CAPTION_COLOR = 35;
 
     // COLORREF is 0x00BBGGRR:
-    // #0B0D10 -> 0x00100D0B
-    // #27303C -> 0x003C3027
-    private const int ObsidianCaptionColorRef = 0x00100D0B;
-    private const int SteelBorderColorRef = 0x003C3027;
+    // #181A1F -> 0x001F1A18 (seamless match to TopBarSurface)
+    // #262A33 -> 0x00332A26 (seamless match to HairlineBorder)
+    private const int GraphiteCaptionColorRef = 0x001F1A18;
+    private const int HairlineBorderColorRef = 0x00332A26;
 
     public static void Apply(Window window)
     {
@@ -29,10 +29,10 @@ internal static class DarkTitleBarHelper
             int enabled = 1;
             _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref enabled, sizeof(int));
 
-            int caption = ObsidianCaptionColorRef;
+            int caption = GraphiteCaptionColorRef;
             _ = DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, ref caption, sizeof(int));
 
-            int border = SteelBorderColorRef;
+            int border = HairlineBorderColorRef;
             _ = DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref border, sizeof(int));
         }
         catch (Exception)

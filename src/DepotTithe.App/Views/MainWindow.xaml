@@ -3,176 +3,106 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:conv="clr-namespace:DepotTithe.App.Converters"
         xmlns:vm="clr-namespace:DepotTithe.App.ViewModels"
-        Title="DepotTithe — Native NTFS/WOF Steam Storage Console"
+        Title="DepotTithe"
         Width="1200"
         Height="800"
-        MinWidth="980"
-        MinHeight="680"
+        MinWidth="960"
+        MinHeight="660"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource ObsidianBg}"
-        Foreground="{StaticResource CogTextPrimary}"
-        FontFamily="{StaticResource PrimaryFont}">
+        Background="{StaticResource WindowCanvas}"
+        Foreground="{StaticResource TextPrimary}"
+        FontFamily="{StaticResource UiFont}">
 
   <Window.Resources>
     <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
     <conv:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True" />
-    <conv:BadgeBrushConverter x:Key="BadgeFg" IsBackground="False" />
-    <conv:BadgeBrushConverter x:Key="BadgeBg" IsBackground="True" />
+    <conv:StatusBadgeBrushConverter x:Key="BadgeFg" IsBackground="False" />
+    <conv:StatusBadgeBrushConverter x:Key="BadgeBg" IsBackground="True" />
   </Window.Resources>
 
-  <Grid Margin="16">
+  <Grid>
     <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
+      <RowDefinition Height="54" />
       <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
+      <RowDefinition Height="36" />
     </Grid.RowDefinitions>
 
-    <!-- 1. TOP COMMAND HEADER -->
-    <Border Grid.Row="0" Style="{StaticResource ForgeCard}" Padding="14,10" Margin="0,0,0,12">
+    <!-- 1. SEAMLESS TOP APPLICATION BAR -->
+    <Border Grid.Row="0" Background="{StaticResource TopBarSurface}"
+            BorderBrush="{StaticResource HairlineBorder}" BorderThickness="0,0,0,1"
+            Padding="16,0">
       <Grid>
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- Procedural Mechanicus Cog Emblem -->
-        <Border Grid.Column="0" Width="42" Height="42" CornerRadius="6"
-                Background="#1D1214" BorderBrush="{StaticResource OmnissiahBrass}" BorderThickness="1"
-                Margin="0,0,14,0">
-          <Grid>
-            <Path Data="M16,2 L18.5,2 L19.2,5.1 C20.4,5.4 21.5,5.9 22.5,6.6 L25.2,4.8 L27,6.6 L25.2,9.3 C25.9,10.3 26.4,11.4 26.7,12.6 L29.8,13.3 L29.8,15.8 L26.7,16.5 C26.4,17.7 25.9,18.8 25.2,19.8 L27,22.5 L25.2,24.3 L22.5,22.5 C21.5,23.2 20.4,23.7 19.2,24 L18.5,27.1 L16,27.1 L15.3,24 C14.1,23.7 13,23.2 12,22.5 L9.3,24.3 L7.5,22.5 L9.3,19.8 C8.6,18.8 8.1,17.7 7.8,16.5 L4.7,15.8 L4.7,13.3 L7.8,12.6 C8.1,11.4 8.6,10.3 9.3,9.3 L7.5,6.6 L9.3,4.8 L12,6.6 C13,5.9 14.1,5.4 15.3,5.1 Z"
-                  Fill="{StaticResource OmnissiahBrass}"
-                  HorizontalAlignment="Center" VerticalAlignment="Center"
-                  Stretch="Uniform" Width="28" Height="28" />
-            <Ellipse Width="10" Height="10" Fill="{StaticResource MarsCrimson}"
-                     Stroke="#0B0D10" StrokeThickness="1.5"
-                     HorizontalAlignment="Center" VerticalAlignment="Center" />
-          </Grid>
-        </Border>
+        <!-- Left: Independent DepotTithe Compression Mark & Name -->
+        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+          <Border Width="30" Height="30" CornerRadius="7"
+                  Background="#182628" BorderBrush="{StaticResource AccentTeal}" BorderThickness="1.2"
+                  Margin="0,0,10,0">
+            <Viewbox Margin="4">
+              <Canvas Width="32" Height="32">
+                <Path Data="M7,6 L16,13 L25,6 L25,10 L16,17 L7,10 Z" Fill="#46C8BD" />
+                <Path Data="M7,26 L16,19 L25,26 L25,22 L16,15 L7,22 Z" Fill="#46C8BD" />
+                <Path Data="M6,14.5 L26,14.5 L26,17.5 L6,17.5 Z" Fill="#EEF4F5" />
+              </Canvas>
+            </Viewbox>
+          </Border>
+          <TextBlock Text="DepotTithe" FontSize="15.5" FontWeight="SemiBold"
+                     Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center" Margin="0,0,8,0" />
+          <Border Background="{StaticResource WellSurface}" BorderBrush="{StaticResource HairlineBorder}"
+                  BorderThickness="1" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+            <TextBlock Text="v0.1" FontFamily="{StaticResource MonoFont}" FontSize="10"
+                       Foreground="{StaticResource TextMuted}" />
+          </Border>
+        </StackPanel>
 
-        <!-- Title & Status Badges -->
-        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,3">
-            <TextBlock Text="DEPOTTITHE" FontSize="18" FontWeight="Bold"
-                       Foreground="{StaticResource CogTextPrimary}" VerticalAlignment="Center" Margin="0,0,12,0" />
-
-            <Border Background="{StaticResource ControlWell}" BorderBrush="{StaticResource BorderSteel}"
-                    BorderThickness="1" CornerRadius="10" Padding="9,3" Margin="0,0,8,0" VerticalAlignment="Center">
-              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Ellipse Width="8" Height="8" Fill="{Binding EngineReady, Converter={StaticResource BadgeFg}}"
-                         VerticalAlignment="Center" Margin="0,0,6,0" />
-                <TextBlock Text="{Binding EngineStatusBadge}" FontFamily="{StaticResource MonoFont}"
-                           FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource CogTextPrimary}" />
-              </StackPanel>
-            </Border>
-
-            <Border Background="{StaticResource DeepWell}" BorderBrush="{StaticResource BorderSteel}"
-                    BorderThickness="1" CornerRadius="10" Padding="9,3" VerticalAlignment="Center">
-              <TextBlock Text="{Binding PrivilegeBadge}" FontFamily="{StaticResource MonoFont}"
-                         FontSize="10.5" Foreground="{StaticResource OmnissiahBrass}" />
-            </Border>
+        <!-- Center: Clean Segmented View Switcher -->
+        <Border Grid.Column="1" Background="{StaticResource WellSurface}"
+                BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1"
+                CornerRadius="7" Padding="3" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal">
+            <RadioButton Style="{StaticResource SegmentNavTab}" GroupName="WorkspaceTabs"
+                         Content="Library" IsChecked="{Binding IsInspectPlanTab}" />
+            <RadioButton Style="{StaticResource SegmentNavTab}" GroupName="WorkspaceTabs"
+                         Content="History" IsChecked="{Binding IsAuditHistoryTab}" Margin="2,0" />
+            <RadioButton Style="{StaticResource SegmentNavTab}" GroupName="WorkspaceTabs"
+                         Content="System" IsChecked="{Binding IsEnvironmentTab}" />
           </StackPanel>
-          <TextBlock Text="{Binding HeaderSummary}" FontSize="11.5" Foreground="{StaticResource CogTextSecondary}" />
-        </StackPanel>
-
-        <!-- Workspace Navigation & Quick Rescan -->
-        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-          <RadioButton Style="{StaticResource ForgeTabRadio}" GroupName="WorkspaceTabs"
-                       Content="INSPECT &amp; PLAN" IsChecked="{Binding IsInspectPlanTab}" Margin="0,0,6,0" />
-          <RadioButton Style="{StaticResource ForgeTabRadio}" GroupName="WorkspaceTabs"
-                       Content="AUDIT HISTORY" IsChecked="{Binding IsAuditHistoryTab}" Margin="0,0,6,0" />
-          <RadioButton Style="{StaticResource ForgeTabRadio}" GroupName="WorkspaceTabs"
-                       Content="ENVIRONMENT" IsChecked="{Binding IsEnvironmentTab}" Margin="0,0,10,0" />
-          <Button Style="{StaticResource GhostButton}" Content="Rescan" Command="{Binding RefreshAllCommand}"
-                  ToolTip="Re-scan Steam registry, libraryfolders.vdf, manifests, and NTFS volumes (read-only)" />
-        </StackPanel>
-      </Grid>
-    </Border>
-
-    <!-- 2. LIVE TELEMETRY & OPERATION MONITOR BAR -->
-    <Border Grid.Row="1" Style="{StaticResource ForgeCard}" Padding="14,10" Margin="0,0,0,12">
-      <Grid>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-
-        <!-- Summary Metric Wells -->
-        <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,16,0">
-          <Border Style="{StaticResource MetricWell}" MinWidth="105" Margin="0,0,8,0">
-            <StackPanel>
-              <TextBlock Text="VALID TITLES" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource CogTextMuted}" />
-              <TextBlock Text="{Binding ValidGameCount}" FontFamily="{StaticResource MonoFont}"
-                         FontSize="16" FontWeight="Bold" Foreground="{StaticResource CogTextPrimary}" />
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource MetricWell}" MinWidth="105" Margin="0,0,8,0">
-            <StackPanel>
-              <TextBlock Text="STALE / ISSUES" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource CogTextMuted}" />
-              <TextBlock Text="{Binding IssueGameCount}" FontFamily="{StaticResource MonoFont}"
-                         FontSize="16" FontWeight="Bold" Foreground="{StaticResource WarningAmber}" />
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource MetricWell}" MinWidth="105" Margin="0,0,8,0">
-            <StackPanel>
-              <TextBlock Text="INSPECTED" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource CogTextMuted}" />
-              <TextBlock Text="{Binding InspectedGameCount}" FontFamily="{StaticResource MonoFont}"
-                         FontSize="16" FontWeight="Bold" Foreground="{StaticResource OmnissiahBrass}" />
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource MetricWell}" MinWidth="135">
-            <StackPanel>
-              <TextBlock Text="RECLAIMED (SCANNED)" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource CogTextMuted}" />
-              <TextBlock Text="{Binding TotalInspectedSavedDisplay}" FontFamily="{StaticResource MonoFont}"
-                         FontSize="16" FontWeight="Bold" Foreground="{StaticResource PhosphorGreen}" />
-            </StackPanel>
-          </Border>
-        </StackPanel>
-
-        <!-- Live Operation Progress Well -->
-        <Border Grid.Column="1" Style="{StaticResource ForgeWell}" VerticalAlignment="Stretch">
-          <Grid VerticalAlignment="Center">
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding ProgressDetail}"
-                       FontFamily="{StaticResource MonoFont}" FontSize="11"
-                       Foreground="{StaticResource OmnissiahBrass}"
-                       TextTrimming="CharacterEllipsis" Margin="0,0,10,6" />
-
-            <Button Grid.Row="0" Grid.RowSpan="2" Grid.Column="1"
-                    Style="{StaticResource DangerSubtleButton}" Content="Cancel"
-                    Command="{Binding CancelOperationCommand}"
-                    Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"
-                    VerticalAlignment="Center" Padding="10,5" />
-
-            <ProgressBar Grid.Row="1" Grid.Column="0"
-                         Style="{StaticResource ForgeProgressBar}"
-                         Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}"
-                         Margin="0,0,10,0" />
-          </Grid>
         </Border>
+
+        <!-- Right: Quiet Summary Pill & Refresh -->
+        <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+          <Border Background="{StaticResource WellSurface}" BorderBrush="{StaticResource HairlineBorder}"
+                  BorderThickness="1" CornerRadius="12" Padding="10,4" Margin="0,0,10,0" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Ellipse Width="7" Height="7" Fill="{Binding EngineReady, Converter={StaticResource BadgeFg}}"
+                       VerticalAlignment="Center" Margin="0,0,7,0" />
+              <TextBlock Text="{Binding CompactHeaderStats}" FontSize="11.5"
+                         Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Border>
+          <Button Style="{StaticResource SubtleButton}" Content="Refresh" Command="{Binding RefreshAllCommand}"
+                  Padding="11,5" FontSize="12"
+                  ToolTip="Re-scan Steam libraries, manifests, and NTFS volumes (read-only)" />
+        </StackPanel>
       </Grid>
     </Border>
 
-    <!-- 3. MAIN SPLIT WORKSPACE -->
-    <Grid Grid.Row="2">
+    <!-- 2. EDGE-TO-EDGE SPLIT WORKSPACE -->
+    <Grid Grid.Row="1">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="345" />
-        <ColumnDefinition Width="12" />
+        <ColumnDefinition Width="328" />
         <ColumnDefinition Width="*" />
       </Grid.ColumnDefinitions>
 
-      <!-- LEFT COLUMN: STEAM LIBRARY ROSTER -->
-      <Border Grid.Column="0" Style="{StaticResource ForgeCard}">
+      <!-- LEFT SIDEBAR: STEAM LIBRARY -->
+      <Border Grid.Column="0" Background="{StaticResource SidebarSurface}"
+              BorderBrush="{StaticResource HairlineBorder}" BorderThickness="0,0,1,0"
+              Padding="14,14,12,10">
         <Grid>
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -180,27 +110,25 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
 
-          <!-- Roster Header -->
-          <Grid Grid.Row="0" Margin="0,0,0,10">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-              <Border Width="3" Height="12" Background="{StaticResource OmnissiahBrass}" CornerRadius="1" Margin="0,0,7,0" />
-              <TextBlock Style="{StaticResource SectionTitle}" Text="STEAM LIBRARY ROSTER" />
-            </StackPanel>
-            <Button Style="{StaticResource BrassButton}" Content="Inspect All"
+          <!-- Sidebar Header + Scan All -->
+          <Grid Grid.Row="0" Margin="2,0,2,10">
+            <TextBlock Style="{StaticResource PanelHeading}" Text="Steam Library" VerticalAlignment="Center" />
+            <Button Style="{StaticResource SecondaryActionButton}" Content="Scan All"
                     Command="{Binding InspectAllValidGamesCommand}"
-                    HorizontalAlignment="Right" Padding="9,3" FontSize="10.5"
-                    ToolTip="Run read-only storage inspection and offline compressibility sampling across all valid titles" />
+                    HorizontalAlignment="Right" Padding="10,4" FontSize="11"
+                    ToolTip="Inspect disk size and offline compressibility across all installed games (read-only)" />
           </Grid>
 
           <!-- Search Box -->
           <Grid Grid.Row="1" Margin="0,0,0,8">
-            <TextBox Style="{StaticResource ForgeTextBox}"
+            <TextBox Style="{StaticResource CleanTextBox}"
                      Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
-                     ToolTip="Filter by game name, AppID, or library path" />
-            <TextBlock Text="Filter by title or AppID..." IsHitTestVisible="False"
-                       Foreground="{StaticResource CogTextMuted}" FontSize="12"
+                     ToolTip="Filter by game title, AppID, or library drive" />
+            <TextBlock Text="Search games or AppID..." IsHitTestVisible="False"
+                       Foreground="{StaticResource TextMuted}" FontSize="12"
                        VerticalAlignment="Center" Margin="11,0,0,0">
               <TextBlock.Style>
                 <Style TargetType="TextBlock">
@@ -215,27 +143,28 @@
             </TextBlock>
           </Grid>
 
-          <!-- Filter Chips -->
+          <!-- Clean 4-Filter Strip (Proportional Widths, Zero Clipping) -->
           <Grid Grid.Row="2" Margin="0,0,0,8">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-              <RadioButton Style="{StaticResource ForgeFilterChip}" GroupName="RosterFilters" Content="Valid" IsChecked="{Binding IsFilterValidOnly}" Margin="0,0,5,0" />
-              <RadioButton Style="{StaticResource ForgeFilterChip}" GroupName="RosterFilters" Content="All" IsChecked="{Binding IsFilterAll}" Margin="0,0,5,0" />
-              <RadioButton Style="{StaticResource ForgeFilterChip}" GroupName="RosterFilters" Content="WOF" IsChecked="{Binding IsFilterCompressedOnly}" Margin="0,0,5,0" />
-              <RadioButton Style="{StaticResource ForgeFilterChip}" GroupName="RosterFilters" Content="Issues" IsChecked="{Binding IsFilterIssuesOnly}" />
-            </StackPanel>
-            <TextBlock Text="{Binding RosterCountSummary}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                       FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{StaticResource CogTextMuted}" />
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="1.05*" />
+              <ColumnDefinition Width="0.62*" />
+              <ColumnDefinition Width="1.35*" />
+              <ColumnDefinition Width="0.88*" />
+            </Grid.ColumnDefinitions>
+            <RadioButton Grid.Column="0" Style="{StaticResource FilterPill}" GroupName="RosterFilters" Content="Installed" IsChecked="{Binding IsFilterValidOnly}" Margin="0,0,4,0" />
+            <RadioButton Grid.Column="1" Style="{StaticResource FilterPill}" GroupName="RosterFilters" Content="All" IsChecked="{Binding IsFilterAll}" Margin="2,0" />
+            <RadioButton Grid.Column="2" Style="{StaticResource FilterPill}" GroupName="RosterFilters" Content="Compressed" IsChecked="{Binding IsFilterCompressedOnly}" Margin="2,0" />
+            <RadioButton Grid.Column="3" Style="{StaticResource FilterPill}" GroupName="RosterFilters" Content="Issues" IsChecked="{Binding IsFilterIssuesOnly}" Margin="4,0,0,0" />
           </Grid>
 
           <!-- Sort Selector -->
-          <ComboBox Grid.Row="3" Style="{StaticResource ForgeComboBox}"
+          <ComboBox Grid.Row="3" Style="{StaticResource CleanComboBox}"
                     ItemsSource="{Binding SortOptions}"
                     SelectedItem="{Binding SelectedSortOption}"
-                    DisplayMemberPath="Label"
                     Margin="0,0,0,10" />
 
-          <!-- Game Roster List -->
-          <ListBox Grid.Row="4" Style="{StaticResource IndustrialListBox}"
+          <!-- Game Roster -->
+          <ListBox Grid.Row="4" Style="{StaticResource LibraryListBox}"
                    ItemsSource="{Binding FilteredGames}"
                    SelectedItem="{Binding SelectedGame}">
             <ListBox.ItemTemplate>
@@ -248,20 +177,21 @@
 
                   <StackPanel Grid.Column="0" Margin="0,0,8,0">
                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5"
-                               Foreground="{StaticResource CogTextPrimary}" TextTrimming="CharacterEllipsis" />
+                               Foreground="{StaticResource TextPrimary}" TextTrimming="CharacterEllipsis" />
                     <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                      <TextBlock Text="{Binding AppId, StringFormat=AppID {0}}" FontFamily="{StaticResource MonoFont}"
-                                 FontSize="10.5" Foreground="{StaticResource CogTextMuted}" Margin="0,0,8,0" />
+                      <TextBlock Text="{Binding AppId}" FontFamily="{StaticResource MonoFont}"
+                                 FontSize="10.5" Foreground="{StaticResource TextMuted}" Margin="0,0,6,0" />
+                      <TextBlock Text="·" Foreground="{StaticResource TextMuted}" FontSize="10.5" Margin="0,0,6,0" />
                       <TextBlock Text="{Binding LibraryShortLabel}" FontFamily="{StaticResource MonoFont}"
-                                 FontSize="10.5" Foreground="{StaticResource CogTextSecondary}" Margin="0,0,8,0" />
+                                 FontSize="10.5" Foreground="{StaticResource TextSecondary}" Margin="0,0,6,0" />
+                      <TextBlock Text="·" Foreground="{StaticResource TextMuted}" FontSize="10.5" Margin="0,0,6,0" />
                       <TextBlock Text="{Binding RosterSizeDisplay}" FontFamily="{StaticResource MonoFont}"
-                                 FontSize="10.5" Foreground="{StaticResource OmnissiahBrass}" />
+                                 FontSize="10.5" Foreground="{StaticResource TextSecondary}" />
                     </StackPanel>
                   </StackPanel>
 
-                  <Border Grid.Column="1" VerticalAlignment="Center" CornerRadius="3" Padding="7,2"
-                          Background="{Binding RosterBadgeKind, Converter={StaticResource BadgeBg}}"
-                          BorderBrush="{StaticResource BorderSteel}" BorderThickness="1">
+                  <Border Grid.Column="1" VerticalAlignment="Center" CornerRadius="4" Padding="7,2.5"
+                          Background="{Binding RosterBadgeKind, Converter={StaticResource BadgeBg}}">
                     <TextBlock Text="{Binding RosterBadgeText}" FontFamily="{StaticResource MonoFont}"
                                FontSize="10" FontWeight="SemiBold"
                                Foreground="{Binding RosterBadgeKind, Converter={StaticResource BadgeFg}}" />
@@ -270,126 +200,138 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
+
+          <!-- Clean Sidebar Footer Count -->
+          <Border Grid.Row="5" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="0,1,0,0"
+                  Padding="2,8,2,0" Margin="0,6,0,0">
+            <Grid>
+              <TextBlock Text="{Binding RosterCountSummary}" FontSize="11" Foreground="{StaticResource TextMuted}" />
+              <TextBlock Text="{Binding IssueGameCount, StringFormat={}{0} stale}" HorizontalAlignment="Right"
+                         FontSize="11" Foreground="{StaticResource TextMuted}" />
+            </Grid>
+          </Border>
         </Grid>
       </Border>
 
-      <!-- RIGHT COLUMN: WORKSPACE VIEWS -->
-      <Grid Grid.Column="2">
+      <!-- RIGHT DETAIL CANVAS -->
+      <Grid Grid.Column="1" Background="{StaticResource WindowCanvas}">
 
-        <!-- VIEW 1: INSPECT & PLAN -->
+        <!-- TAB 1: LIBRARY INSPECTOR & CONTROLS -->
         <ScrollViewer Visibility="{Binding IsInspectPlanTab, Converter={StaticResource BoolToVis}}"
-                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      Padding="24,20">
           <StackPanel>
 
-            <!-- Empty Selection Fallback -->
-            <Border Style="{StaticResource ForgeCard}"
+            <!-- Empty State -->
+            <Border Style="{StaticResource SurfaceCard}"
                     Visibility="{Binding HasSelectedGame, Converter={StaticResource InverseBoolToVis}}">
-              <TextBlock Text="Select a Steam title from the roster to inspect its NTFS/WOF storage state, run a dry-run pre-flight plan, or execute an operator-confirmed compression/restoration."
-                         Foreground="{StaticResource CogTextSecondary}" FontSize="13" TextWrapping="Wrap" />
+              <TextBlock Text="Select a game from your Steam library to inspect its NTFS storage footprint, estimate potential savings offline, or run transparent WOF compression."
+                         Foreground="{StaticResource TextSecondary}" FontSize="13" TextWrapping="Wrap" />
             </Border>
 
-            <!-- Selected Game Workbench -->
+            <!-- Selected Game Detail -->
             <StackPanel Visibility="{Binding HasSelectedGame, Converter={StaticResource BoolToVis}}">
 
-              <!-- A. SELECTED GAME STORAGE ACCOUNTING CARD -->
-              <Border Style="{StaticResource ForgeCard}" Margin="0,0,0,12">
+              <!-- A. HERO GAME HEADER (Clean on Canvas) -->
+              <Grid Margin="0,0,0,14">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding SelectedGame.Name}" FontSize="22" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimary}" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <Border CornerRadius="4" Padding="8,2.5" VerticalAlignment="Center"
+                            Background="{Binding SelectedGame.RosterBadgeKind, Converter={StaticResource BadgeBg}}">
+                      <TextBlock Text="{Binding SelectedGame.Status}" FontSize="11" FontWeight="SemiBold"
+                                 Foreground="{Binding SelectedGame.RosterBadgeKind, Converter={StaticResource BadgeFg}}" />
+                    </Border>
+                  </StackPanel>
+
+                  <TextBlock FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="0,4,0,0">
+                    <Run Text="AppID " /><Run Text="{Binding SelectedGame.AppId, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource TextPrimary}" />
+                    <Run Text="   ·   Build " /><Run Text="{Binding SelectedGame.BuildIdDisplay, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" />
+                    <Run Text="   ·   " /><Run Text="{Binding SelectedGame.ResolvedInstallPath, Mode=OneWay, TargetNullValue='Invalid path'}" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource TextMuted}" />
+                  </TextBlock>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                  <Button Style="{StaticResource SubtleButton}" Content="Open Folder"
+                          Command="{Binding OpenGameFolderCommand}" Margin="0,0,8,0" />
+                  <Button Style="{StaticResource SecondaryActionButton}" Content="Inspect"
+                          Command="{Binding InspectSelectedGameCommand}"
+                          ToolTip="Measure real disk usage, WOF status, and offline compressibility (read-only)" />
+                </StackPanel>
+              </Grid>
+
+              <!-- B. STORAGE OVERVIEW CARD -->
+              <Border Style="{StaticResource SurfaceCard}" Margin="0,0,0,14">
                 <StackPanel>
-                  <Grid Margin="0,0,0,10">
+                  <Grid Margin="0,0,0,14">
+                    <TextBlock Style="{StaticResource PanelHeading}" Text="Storage Footprint" />
+                    <TextBlock HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="11"
+                               Foreground="{StaticResource TextMuted}">
+                      <Run Text="NTFS Allocation: " /><Run Text="{Binding SelectedGame.AllocationSizeDisplay, Mode=OneWay}" Foreground="{StaticResource TextSecondary}" />
+                    </TextBlock>
+                  </Grid>
+
+                  <!-- 4-Column Hairline-Divided Metrics -->
+                  <Grid Margin="0,0,0,14">
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="*" />
                       <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="0">
-                      <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                        <Border Width="3" Height="12" Background="{StaticResource OmnissiahBrass}" CornerRadius="1" Margin="0,0,7,0" VerticalAlignment="Center" />
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="TITLE STORAGE ACCOUNTING" VerticalAlignment="Center" />
-                      </StackPanel>
-                      <TextBlock Text="{Binding SelectedGame.Name}" FontSize="18" FontWeight="Bold"
-                                 Foreground="{StaticResource CogTextPrimary}" TextTrimming="CharacterEllipsis" />
-                      <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource CogTextSecondary}" Margin="0,3,0,0">
-                        <Run Text="AppID " /><Run Text="{Binding SelectedGame.AppId, Mode=OneWay}" Foreground="{StaticResource AmberBright}" />
-                        <Run Text="  ·  Build " /><Run Text="{Binding SelectedGame.BuildIdDisplay, Mode=OneWay}" />
-                        <Run Text="  ·  StateFlags " /><Run Text="{Binding SelectedGame.StateFlagsDisplay, Mode=OneWay}" />
-                        <Run Text="  ·  Status " /><Run Text="{Binding SelectedGame.Status, Mode=OneWay}" />
-                      </TextBlock>
+                      <TextBlock Style="{StaticResource StatLabel}" Text="Steam Manifest" />
+                      <TextBlock Text="{Binding SelectedGame.ManifestSizeDisplay}" FontFamily="{StaticResource MonoFont}"
+                                 FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextSecondary}" Margin="0,3,0,0" />
                     </StackPanel>
 
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                      <Button Style="{StaticResource GhostButton}" Content="Open Folder"
-                              Command="{Binding OpenGameFolderCommand}" Margin="0,0,8,0" />
-                      <Button Style="{StaticResource BrassButton}" Content="Inspect Storage"
-                              Command="{Binding InspectSelectedGameCommand}"
-                              ToolTip="Run strictly read-only NTFS/WOF file inspection across this game directory" />
+                    <Border Grid.Column="1" Width="1" Background="{StaticResource HairlineBorder}" Margin="14,2" />
+
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Style="{StaticResource StatLabel}" Text="Logical on Disk" />
+                      <TextBlock Text="{Binding SelectedGame.LogicalSizeDisplay}" FontFamily="{StaticResource MonoFont}"
+                                 FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" Margin="0,3,0,0" />
+                    </StackPanel>
+
+                    <Border Grid.Column="3" Width="1" Background="{StaticResource HairlineBorder}" Margin="14,2" />
+
+                    <StackPanel Grid.Column="4">
+                      <TextBlock Style="{StaticResource StatLabel}" Text="On Disk (WOF)" />
+                      <TextBlock Text="{Binding SelectedGame.CompressedSizeDisplay}" FontFamily="{StaticResource MonoFont}"
+                                 FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource AccentTealBright}" Margin="0,3,0,0" />
+                    </StackPanel>
+
+                    <Border Grid.Column="5" Width="1" Background="{StaticResource HairlineBorder}" Margin="14,2" />
+
+                    <StackPanel Grid.Column="6">
+                      <TextBlock Style="{StaticResource StatLabel}" Text="Space Reclaimed" />
+                      <TextBlock Text="{Binding SelectedGame.SavingsDisplay}" FontFamily="{StaticResource MonoFont}"
+                                 FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource SavingsMint}" Margin="0,3,0,0" />
                     </StackPanel>
                   </Grid>
 
-                  <!-- Install Path Well -->
-                  <Border Style="{StaticResource ForgeWell}" Margin="0,0,0,12">
-                    <TextBlock Text="{Binding SelectedGame.ResolvedInstallPath, TargetNullValue='&lt;Rejected / Invalid Path&gt;'}"
-                               FontFamily="{StaticResource MonoFont}" FontSize="11"
-                               Foreground="{StaticResource CogTextSecondary}" TextTrimming="CharacterEllipsis" />
-                  </Border>
-
-                  <!-- 4 Storage Metric Wells -->
-                  <Grid Margin="0,0,0,10">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*" />
-                      <ColumnDefinition Width="8" />
-                      <ColumnDefinition Width="*" />
-                      <ColumnDefinition Width="8" />
-                      <ColumnDefinition Width="*" />
-                      <ColumnDefinition Width="8" />
-                      <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-
-                    <Border Grid.Column="0" Style="{StaticResource MetricWell}">
-                      <StackPanel>
-                        <TextBlock Text="MANIFEST SIZE" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource CogTextMuted}" />
-                        <TextBlock Text="{Binding SelectedGame.ManifestSizeDisplay}" FontFamily="{StaticResource MonoFont}"
-                                   FontSize="14.5" FontWeight="Bold" Foreground="{StaticResource CogTextSecondary}" Margin="0,2,0,0" />
-                      </StackPanel>
-                    </Border>
-
-                    <Border Grid.Column="2" Style="{StaticResource MetricWell}">
-                      <StackPanel>
-                        <TextBlock Text="LOGICAL ON DISK" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource CogTextMuted}" />
-                        <TextBlock Text="{Binding SelectedGame.LogicalSizeDisplay}" FontFamily="{StaticResource MonoFont}"
-                                   FontSize="14.5" FontWeight="Bold" Foreground="{StaticResource CogTextPrimary}" Margin="0,2,0,0" />
-                      </StackPanel>
-                    </Border>
-
-                    <Border Grid.Column="4" Style="{StaticResource MetricWell}">
-                      <StackPanel>
-                        <TextBlock Text="COMPRESSED (API)" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource CogTextMuted}" />
-                        <TextBlock Text="{Binding SelectedGame.CompressedSizeDisplay}" FontFamily="{StaticResource MonoFont}"
-                                   FontSize="14.5" FontWeight="Bold" Foreground="{StaticResource AmberBright}" Margin="0,2,0,0" />
-                      </StackPanel>
-                    </Border>
-
-                    <Border Grid.Column="6" Style="{StaticResource MetricWell}">
-                      <StackPanel>
-                        <TextBlock Text="RECLAIMED" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource CogTextMuted}" />
-                        <TextBlock Text="{Binding SelectedGame.SavingsDisplay}" FontFamily="{StaticResource MonoFont}"
-                                   FontSize="14.5" FontWeight="Bold" Foreground="{StaticResource PhosphorGreen}" Margin="0,2,0,0" />
-                      </StackPanel>
-                    </Border>
-                  </Grid>
-
-                  <!-- Footprint Ratio Bar & Breakdown -->
-                  <Grid Margin="0,0,0,4">
-                    <TextBlock Text="{Binding SelectedGame.FileBreakdownDisplay}" FontFamily="{StaticResource MonoFont}"
-                               FontSize="11" Foreground="{StaticResource CogTextSecondary}" />
-                    <TextBlock HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource CogTextMuted}">
-                      <Run Text="Alloc: " /><Run Text="{Binding SelectedGame.AllocationSizeDisplay, Mode=OneWay}" Foreground="{StaticResource CogTextSecondary}" />
-                    </TextBlock>
-                  </Grid>
-                  <ProgressBar Style="{StaticResource ForgeProgressBar}" Minimum="0" Maximum="100"
+                  <!-- Purposeful Footprint Visualization Bar -->
+                  <ProgressBar Style="{StaticResource CleanProgressBar}" Height="10"
+                               Minimum="0" Maximum="100"
                                Value="{Binding SelectedGame.CompressedFillPercent, Mode=OneWay}"
-                               Foreground="{StaticResource PhosphorGreen}" />
+                               Foreground="{StaticResource AccentTeal}" Margin="0,0,0,8" />
 
-                  <!-- Offline Local Compressibility Estimate Well -->
-                  <Border Margin="0,10,0,0" Style="{StaticResource ForgeWell}"
+                  <TextBlock Text="{Binding SelectedGame.FileBreakdownDisplay}" FontSize="11.5"
+                             Foreground="{StaticResource TextSecondary}" />
+
+                  <!-- Integrated Offline Compressibility Estimate Strip -->
+                  <Border Margin="0,12,0,0" Style="{StaticResource RecessedStrip}" Padding="12,9"
                           Visibility="{Binding SelectedGame.HasEstimate, Converter={StaticResource BoolToVis}}">
                     <Grid>
                       <Grid.ColumnDefinitions>
@@ -397,23 +339,19 @@
                         <ColumnDefinition Width="*" />
                       </Grid.ColumnDefinitions>
 
-                      <Border Grid.Column="0" CornerRadius="3" Padding="8,3" Margin="0,0,12,0"
-                              VerticalAlignment="Center"
-                              Background="{Binding SelectedGame.EstimateVerdictKind, Converter={StaticResource BadgeBg}}"
-                              BorderBrush="{StaticResource BorderSteel}" BorderThickness="1">
-                        <TextBlock Text="{Binding SelectedGame.EstimateVerdictBadge}"
-                                   FontFamily="{StaticResource MonoFont}" FontSize="10" FontWeight="Bold"
+                      <Border Grid.Column="0" CornerRadius="4" Padding="8,3" Margin="0,0,12,0" VerticalAlignment="Center"
+                              Background="{Binding SelectedGame.EstimateVerdictKind, Converter={StaticResource BadgeBg}}">
+                        <TextBlock Text="{Binding SelectedGame.EstimateVerdictBadge}" FontFamily="{StaticResource MonoFont}"
+                                   FontSize="10" FontWeight="SemiBold"
                                    Foreground="{Binding SelectedGame.EstimateVerdictKind, Converter={StaticResource BadgeFg}}" />
                       </Border>
 
                       <StackPanel Grid.Column="1">
-                        <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="11.5" FontWeight="SemiBold"
-                                   Foreground="{StaticResource CogTextPrimary}"
+                        <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}"
                                    Text="{Binding SelectedGame.EstimateHeadline}" />
-                        <TextBlock FontSize="11" Foreground="{StaticResource CogTextSecondary}"
+                        <TextBlock FontSize="11.5" Foreground="{StaticResource TextSecondary}"
                                    Text="{Binding SelectedGame.EstimateSummary}" TextWrapping="Wrap" Margin="0,1,0,0" />
-                        <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="10"
-                                   Foreground="{StaticResource CogTextMuted}"
+                        <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{StaticResource TextMuted}"
                                    Text="{Binding SelectedGame.EstimateCoverageDetail}" Margin="0,2,0,0" />
                       </StackPanel>
                     </Grid>
@@ -421,127 +359,113 @@
                 </StackPanel>
               </Border>
 
-              <!-- B. COMPRESSION & RESTORATION CONTROL DECK -->
-              <Border Style="{StaticResource ForgeCard}" Margin="0,0,0,12">
+              <!-- C. COMPRESSION & RESTORE CARD -->
+              <Border Style="{StaticResource SurfaceCard}" Margin="0,0,0,14">
                 <StackPanel>
-                  <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                    <Border Width="3" Height="12" Background="{StaticResource MarsCrimson}" CornerRadius="1" Margin="0,0,7,0" VerticalAlignment="Center" />
-                    <TextBlock Style="{StaticResource SectionTitle}" Text="WOF ENGINE &amp; OPERATOR CONTROLS" VerticalAlignment="Center" />
-                  </StackPanel>
+                  <TextBlock Style="{StaticResource PanelHeading}" Text="Compression Options" Margin="0,0,0,12" />
 
                   <Grid Margin="0,0,0,12">
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="*" />
-                      <ColumnDefinition Width="12" />
+                      <ColumnDefinition Width="14" />
                       <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="0">
-                      <TextBlock Style="{StaticResource MutedLabel}" Text="Compression Algorithm" Margin="0,0,0,4" />
-                      <ComboBox Style="{StaticResource ForgeComboBox}"
+                      <TextBlock Style="{StaticResource FieldLabel}" Text="Algorithm" Margin="0,0,0,5" />
+                      <ComboBox Style="{StaticResource CleanComboBox}"
                                 ItemsSource="{Binding AlgorithmOptions}"
-                                SelectedItem="{Binding SelectedAlgorithm}"
-                                DisplayMemberPath="Label" />
-                      <TextBlock Text="{Binding SelectedAlgorithm.Description}" FontSize="10.5"
-                                 Foreground="{StaticResource CogTextMuted}" Margin="0,4,0,0" />
+                                SelectedItem="{Binding SelectedAlgorithm}" />
+                      <TextBlock Text="{Binding SelectedAlgorithm.Description}" FontSize="11"
+                                 Foreground="{StaticResource TextMuted}" Margin="0,4,0,0" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="2">
-                      <TextBlock Style="{StaticResource MutedLabel}" Text="Execution Backend" Margin="0,0,0,4" />
-                      <ComboBox Style="{StaticResource ForgeComboBox}"
+                      <TextBlock Style="{StaticResource FieldLabel}" Text="Engine" Margin="0,0,0,5" />
+                      <ComboBox Style="{StaticResource CleanComboBox}"
                                 ItemsSource="{Binding BackendOptions}"
-                                SelectedItem="{Binding SelectedBackend}"
-                                DisplayMemberPath="Label" />
-                      <TextBlock Text="{Binding SelectedBackend.Description}" FontSize="10.5"
-                                 Foreground="{StaticResource CogTextMuted}" Margin="0,4,0,0" />
+                                SelectedItem="{Binding SelectedBackend}" />
+                      <TextBlock Text="{Binding SelectedBackend.Description}" FontSize="11"
+                                 Foreground="{StaticResource TextMuted}" Margin="0,4,0,0" />
                     </StackPanel>
                   </Grid>
 
-                  <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                    <CheckBox Style="{StaticResource ForgeCheckBox}" Content="Skip known incompressible media/archive extensions"
+                  <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                    <CheckBox Style="{StaticResource CleanCheckBox}" Content="Skip common media &amp; archive extensions"
                               IsChecked="{Binding SkipIncompressibleExtensions}" Margin="0,0,22,0" />
-                    <CheckBox Style="{StaticResource ForgeCheckBox}" Content="Force re-compression on already-compressed files"
+                    <CheckBox Style="{StaticResource CleanCheckBox}" Content="Force re-compress already compressed files"
                               IsChecked="{Binding ForceRecompress}" />
                   </StackPanel>
 
-                  <TextBlock Text="Transparent NTFS/WOF compression: games remain directly playable in Steam without decompressing."
-                             FontSize="11" Foreground="{StaticResource CogTextMuted}" Margin="0,0,0,12" />
-
-                  <!-- Action Bar -->
                   <Grid>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                      <Button Style="{StaticResource BrassButton}" Content="Dry-Run Compress Plan"
+                      <Button Style="{StaticResource SubtleButton}" Content="Dry Run"
                               Command="{Binding DryRunPlanCommand}" Margin="0,0,8,0" />
-                      <Button Style="{StaticResource GhostButton}" Content="Dry-Run Restore Plan"
+                      <Button Style="{StaticResource SubtleButton}" Content="Restore Plan"
                               Command="{Binding DryRunRestorePlanCommand}" />
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                      <Button Style="{StaticResource GhostButton}" Content="Restore Game..."
+                      <Button Style="{StaticResource SubtleButton}" Content="Restore..."
                               Command="{Binding RestoreSelectedGameCommand}" Margin="0,0,8,0" />
-                      <Button Style="{StaticResource PrimaryButton}" Content="Compress Game..."
+                      <Button Style="{StaticResource PrimaryActionButton}" Content="Compress..."
                               Command="{Binding CompressSelectedGameCommand}" />
                     </StackPanel>
                   </Grid>
 
-                  <!-- Last Operation Result Banner -->
-                  <Border Margin="0,12,0,0" Padding="10,8" CornerRadius="4"
-                          Background="{StaticResource DeepWell}"
-                          BorderBrush="{StaticResource BorderBrass}" BorderThickness="1"
+                  <TextBlock Text="Windows decompresses WOF files transparently as you play — you never need to restore a game before launching it."
+                             FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,12,0,0" />
+
+                  <Border Margin="0,10,0,0" Padding="11,8" CornerRadius="6"
+                          Background="{StaticResource AccentSubtleBg}"
+                          BorderBrush="{StaticResource AccentSubtleBorder}" BorderThickness="1"
                           Visibility="{Binding HasLastOperationResult, Converter={StaticResource BoolToVis}}">
                     <TextBlock Text="{Binding LastOperationBanner}" FontFamily="{StaticResource MonoFont}"
-                               FontSize="11.5" Foreground="{StaticResource AmberBright}" TextWrapping="Wrap" />
+                               FontSize="11.5" Foreground="{StaticResource AccentTealBright}" TextWrapping="Wrap" />
                   </Border>
                 </StackPanel>
               </Border>
 
-              <!-- C. PRE-FLIGHT SAFETY CHECKS & PLAN READOUT -->
-              <Border Style="{StaticResource ForgeCard}">
+              <!-- D. PRE-FLIGHT CHECKS CARD -->
+              <Border Style="{StaticResource SurfaceCard}">
                 <StackPanel>
                   <Grid Margin="0,0,0,10">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                      <Border Width="3" Height="12" Background="{StaticResource OmnissiahBrass}" CornerRadius="1" Margin="0,0,7,0" />
-                      <TextBlock Style="{StaticResource SectionTitle}" Text="PRE-FLIGHT SAFETY CHECKS &amp; PLAN" />
-                    </StackPanel>
-                    <Border HorizontalAlignment="Right" Background="{StaticResource DeepWell}"
-                            BorderBrush="{StaticResource BorderSteel}" BorderThickness="1"
-                            CornerRadius="3" Padding="8,2">
+                    <TextBlock Style="{StaticResource PanelHeading}" Text="Pre-Flight Safety Checks" VerticalAlignment="Center" />
+                    <Border HorizontalAlignment="Right" Background="{StaticResource WellSurface}"
+                            BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1"
+                            CornerRadius="4" Padding="8,2.5">
                       <TextBlock Text="{Binding PlanStatusBadge}" FontFamily="{StaticResource MonoFont}"
-                                 FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource OmnissiahBrass}" />
+                                 FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextSecondary}" />
                     </Border>
                   </Grid>
 
-                  <Border Style="{StaticResource ForgeWell}" Margin="0,0,0,10">
-                    <StackPanel>
-                      <TextBlock Text="{Binding PlanSummaryLine}" FontFamily="{StaticResource MonoFont}"
-                                 FontSize="11.5" Foreground="{StaticResource CogTextPrimary}" TextWrapping="Wrap" />
-                      <TextBlock Text="{Binding PlanHeadroomLine}" FontFamily="{StaticResource MonoFont}"
-                                 FontSize="10.5" Foreground="{StaticResource CogTextSecondary}" Margin="0,3,0,0"
-                                 Visibility="{Binding HasPlan, Converter={StaticResource BoolToVis}}" />
-                    </StackPanel>
-                  </Border>
+                  <TextBlock Text="{Binding PlanSummaryLine}" FontSize="12"
+                             Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding PlanHeadroomLine}" FontFamily="{StaticResource MonoFont}"
+                             FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,3,0,0"
+                             Visibility="{Binding HasPlan, Converter={StaticResource BoolToVis}}" />
 
-                  <ItemsControl ItemsSource="{Binding PlanChecks}">
+                  <ItemsControl ItemsSource="{Binding PlanChecks}" Margin="0,10,0,0">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="{x:Type vm:PreflightCheckItemViewModel}">
-                        <Border Background="{StaticResource ControlWell}" BorderBrush="{StaticResource BorderSteel}"
-                                BorderThickness="1" CornerRadius="4" Padding="9,6" Margin="0,0,0,6">
+                        <Border Background="{StaticResource WellSurface}" BorderBrush="{StaticResource HairlineBorder}"
+                                BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,0,6">
                           <Grid>
                             <Grid.ColumnDefinitions>
-                              <ColumnDefinition Width="82" />
+                              <ColumnDefinition Width="78" />
                               <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <Border Grid.Column="0" CornerRadius="3" Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center"
+                            <Border Grid.Column="0" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center"
                                     Background="{Binding Status, Converter={StaticResource BadgeBg}}">
                               <TextBlock Text="{Binding StatusBadge}" FontFamily="{StaticResource MonoFont}"
-                                         FontSize="10" FontWeight="Bold"
+                                         FontSize="9.5" FontWeight="SemiBold"
                                          Foreground="{Binding Status, Converter={StaticResource BadgeFg}}" />
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Message}" FontSize="12"
+                                         Foreground="{StaticResource TextPrimary}" TextWrapping="Wrap" />
                               <TextBlock Text="{Binding Code}" FontFamily="{StaticResource MonoFont}"
-                                         FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource CogTextPrimary}" />
-                              <TextBlock Text="{Binding Message}" FontSize="11.5"
-                                         Foreground="{StaticResource CogTextSecondary}" TextWrapping="Wrap" />
+                                         FontSize="10" Foreground="{StaticResource TextMuted}" Margin="0,1,0,0" />
                             </StackPanel>
                           </Grid>
                         </Border>
@@ -554,152 +478,141 @@
           </StackPanel>
         </ScrollViewer>
 
-        <!-- VIEW 2: AUDIT HISTORY -->
-        <Border Style="{StaticResource ForgeCard}"
-                Visibility="{Binding IsAuditHistoryTab, Converter={StaticResource BoolToVis}}">
-          <Grid>
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
+        <!-- TAB 2: LOCAL HISTORY -->
+        <Grid Visibility="{Binding IsAuditHistoryTab, Converter={StaticResource BoolToVis}}"
+              Margin="24,20">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+          </Grid.RowDefinitions>
 
-            <Grid Grid.Row="0" Margin="0,0,0,10">
-              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Width="3" Height="12" Background="{StaticResource OmnissiahBrass}" CornerRadius="1" Margin="0,0,7,0" />
-                <TextBlock Style="{StaticResource SectionTitle}" Text="LOCAL OPERATION AUDIT LOG (JSONL)" />
-              </StackPanel>
-              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <CheckBox Style="{StaticResource ForgeCheckBox}" Content="Selected Game Only"
-                          IsChecked="{Binding FilterHistoryBySelectedGame}" Margin="0,0,12,0" />
-                <Button Style="{StaticResource GhostButton}" Content="Refresh Log" Command="{Binding RefreshHistoryCommand}" />
-              </StackPanel>
-            </Grid>
-
-            <Border Grid.Row="1" Style="{StaticResource ForgeWell}" Margin="0,0,0,10">
-              <TextBlock Text="{Binding AuditLogPathDisplay}" FontFamily="{StaticResource MonoFont}"
-                         FontSize="11" Foreground="{StaticResource CogTextSecondary}" />
-            </Border>
-
-            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-              <ItemsControl ItemsSource="{Binding AuditHistory}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate DataType="{x:Type vm:AuditHistoryItemViewModel}">
-                    <Border Background="{StaticResource ControlWell}" BorderBrush="{StaticResource BorderSteel}"
-                            BorderThickness="1" CornerRadius="5" Padding="11,8" Margin="0,0,4,7">
-                      <Grid>
-                        <Grid.ColumnDefinitions>
-                          <ColumnDefinition Width="96" />
-                          <ColumnDefinition Width="*" />
-                          <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <Border Grid.Column="0" Background="{StaticResource DeepWell}" BorderBrush="{StaticResource BorderBrass}"
-                                BorderThickness="1" CornerRadius="3" Padding="7,3" HorizontalAlignment="Left" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding OperationDisplay}" FontFamily="{StaticResource MonoFont}"
-                                     FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource OmnissiahBrass}" />
-                        </Border>
-
-                        <StackPanel Grid.Column="1" Margin="0,0,12,0">
-                          <TextBlock FontWeight="SemiBold" FontSize="12.5" Foreground="{StaticResource CogTextPrimary}">
-                            <Run Text="{Binding GameName, Mode=OneWay}" />
-                            <Run Text="  (" Foreground="{StaticResource CogTextMuted}" />
-                            <Run Text="{Binding AppId, Mode=OneWay}" Foreground="{StaticResource CogTextMuted}" />
-                            <Run Text=")" Foreground="{StaticResource CogTextMuted}" />
-                          </TextBlock>
-                          <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="{StaticResource CogTextSecondary}" Margin="0,2,0,0">
-                            <Run Text="{Binding TimestampDisplay, Mode=OneWay}" />
-                            <Run Text="  ·  " /><Run Text="{Binding EngineDisplay, Mode=OneWay}" />
-                            <Run Text="  ·  " /><Run Text="{Binding FilesDisplay, Mode=OneWay}" />
-                            <Run Text="  ·  " /><Run Text="{Binding DurationDisplay, Mode=OneWay}" />
-                          </TextBlock>
-                        </StackPanel>
-
-                        <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding SizeTransitionDisplay}" FontFamily="{StaticResource MonoFont}"
-                                     FontSize="11" Foreground="{StaticResource CogTextPrimary}" HorizontalAlignment="Right" />
-                          <TextBlock Text="{Binding DeltaDisplay}" FontFamily="{StaticResource MonoFont}"
-                                     FontSize="11" FontWeight="Bold" Foreground="{StaticResource PhosphorGreen}" HorizontalAlignment="Right" />
-                        </StackPanel>
-                      </Grid>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </ScrollViewer>
+          <Grid Grid.Row="0" Margin="0,0,0,10">
+            <StackPanel>
+              <TextBlock Text="Operation History" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" />
+              <TextBlock Text="Every compress and restore action is logged locally for reproducible restoration."
+                         FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="0,2,0,0" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+              <CheckBox Style="{StaticResource CleanCheckBox}" Content="Selected game only"
+                        IsChecked="{Binding FilterHistoryBySelectedGame}" Margin="0,0,14,0" />
+              <Button Style="{StaticResource SubtleButton}" Content="Refresh" Command="{Binding RefreshHistoryCommand}" />
+            </StackPanel>
           </Grid>
-        </Border>
 
-        <!-- VIEW 3: ENVIRONMENT & DIAGNOSTICS -->
+          <Border Grid.Row="1" Style="{StaticResource RecessedStrip}" Margin="0,0,0,12">
+            <TextBlock Text="{Binding AuditLogPathDisplay}" FontFamily="{StaticResource MonoFont}"
+                       FontSize="11" Foreground="{StaticResource TextMuted}" />
+          </Border>
+
+          <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding AuditHistory}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:AuditHistoryItemViewModel}">
+                  <Border Style="{StaticResource SurfaceCard}" Padding="14,10" Margin="0,0,4,8">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="96" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+
+                      <Border Grid.Column="0" Background="{StaticResource AccentSubtleBg}"
+                              CornerRadius="4" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding OperationDisplay}" FontFamily="{StaticResource MonoFont}"
+                                   FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource AccentTealBright}" />
+                      </Border>
+
+                      <StackPanel Grid.Column="1" Margin="0,0,14,0">
+                        <TextBlock FontWeight="SemiBold" FontSize="13" Foreground="{StaticResource TextPrimary}">
+                          <Run Text="{Binding GameName, Mode=OneWay}" />
+                          <Run Text="  ·  " Foreground="{StaticResource TextMuted}" />
+                          <Run Text="{Binding AppId, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{StaticResource TextMuted}" />
+                        </TextBlock>
+                        <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,3,0,0">
+                          <Run Text="{Binding TimestampDisplay, Mode=OneWay}" />
+                          <Run Text="  ·  " /><Run Text="{Binding EngineDisplay, Mode=OneWay}" />
+                          <Run Text="  ·  " /><Run Text="{Binding FilesDisplay, Mode=OneWay}" />
+                          <Run Text="  ·  " /><Run Text="{Binding DurationDisplay, Mode=OneWay}" />
+                        </TextBlock>
+                      </StackPanel>
+
+                      <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding SizeTransitionDisplay}" FontFamily="{StaticResource MonoFont}"
+                                   FontSize="11.5" Foreground="{StaticResource TextPrimary}" HorizontalAlignment="Right" />
+                        <TextBlock Text="{Binding DeltaDisplay}" FontFamily="{StaticResource MonoFont}"
+                                   FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource SavingsMint}" HorizontalAlignment="Right" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+
+        <!-- TAB 3: SYSTEM & DIAGNOSTICS -->
         <ScrollViewer Visibility="{Binding IsEnvironmentTab, Converter={StaticResource BoolToVis}}"
-                      VerticalScrollBarVisibility="Auto">
+                      VerticalScrollBarVisibility="Auto" Padding="24,20">
           <StackPanel>
+            <TextBlock Text="System &amp; Storage Environment" FontSize="20" FontWeight="SemiBold"
+                       Foreground="{StaticResource TextPrimary}" Margin="0,0,0,14" />
 
-            <!-- System Prerequisites Card -->
-            <Border Style="{StaticResource ForgeCard}" Margin="0,0,0,12">
+            <!-- Runtime Prerequisites -->
+            <Border Style="{StaticResource SurfaceCard}" Margin="0,0,0,14">
               <StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                  <Border Width="3" Height="12" Background="{StaticResource OmnissiahBrass}" CornerRadius="1" Margin="0,0,7,0" />
-                  <TextBlock Style="{StaticResource SectionTitle}" Text="WINDOWS &amp; WOF ENVIRONMENT" />
-                </StackPanel>
+                <TextBlock Style="{StaticResource PanelHeading}" Text="Windows &amp; WOF Readiness" Margin="0,0,0,10" />
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="160" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                  </Grid.RowDefinitions>
 
-                <Border Style="{StaticResource ForgeWell}">
-                  <Grid>
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="165" />
-                      <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                      <RowDefinition Height="Auto" />
-                      <RowDefinition Height="Auto" />
-                      <RowDefinition Height="Auto" />
-                      <RowDefinition Height="Auto" />
-                      <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+                  <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource FieldLabel}" Text="Operating System" Margin="0,4" />
+                  <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource MonoValue}" Text="{Binding Environment.OperatingSystem}" Margin="0,4" />
 
-                    <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource MutedLabel}" Text="Operating System" Margin="0,3" />
-                    <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource MonoReadout}" Text="{Binding Environment.OperatingSystem}" Margin="0,3" />
+                  <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource FieldLabel}" Text=".NET Runtime" Margin="0,4" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource MonoValue}" Text="{Binding Environment.DotNetRuntime}" Margin="0,4" />
 
-                    <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource MutedLabel}" Text=".NET Runtime" Margin="0,3" />
-                    <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource MonoReadout}" Text="{Binding Environment.DotNetRuntime}" Margin="0,3" />
+                  <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource FieldLabel}" Text="Privilege Mode" Margin="0,4" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource MonoValue}" Text="{Binding PrivilegeDisplay}" Foreground="{StaticResource AccentTealBright}" Margin="0,4" />
 
-                    <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource MutedLabel}" Text="Process Privilege" Margin="0,3" />
-                    <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource MonoReadout}" Text="{Binding PrivilegeBadge}" Foreground="{StaticResource OmnissiahBrass}" Margin="0,3" />
+                  <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource FieldLabel}" Text="WOF API" Margin="0,4" />
+                  <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource MonoValue}" Text="{Binding Environment.WofApiDetail}" TextWrapping="Wrap" Margin="0,4" />
 
-                    <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource MutedLabel}" Text="WOF Overlay API" Margin="0,3" />
-                    <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource MonoReadout}" Text="{Binding Environment.WofApiDetail}" TextWrapping="Wrap" Margin="0,3" />
-
-                    <TextBlock Grid.Row="4" Grid.Column="0" Style="{StaticResource MutedLabel}" Text="compact.exe Path" Margin="0,3" />
-                    <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource MonoReadout}" Text="{Binding Environment.CompactExePath}" Margin="0,3" />
-                  </Grid>
-                </Border>
+                  <TextBlock Grid.Row="4" Grid.Column="0" Style="{StaticResource FieldLabel}" Text="compact.exe" Margin="0,4" />
+                  <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource MonoValue}" Text="{Binding Environment.CompactExePath}" Margin="0,4" />
+                </Grid>
               </StackPanel>
             </Border>
 
-            <!-- Local NTFS Volumes Card -->
-            <Border Style="{StaticResource ForgeCard}" Margin="0,0,0,12">
+            <!-- Local Volumes -->
+            <Border Style="{StaticResource SurfaceCard}" Margin="0,0,0,14">
               <StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                  <Border Width="3" Height="12" Background="{StaticResource OmnissiahBrass}" CornerRadius="1" Margin="0,0,7,0" />
-                  <TextBlock Style="{StaticResource SectionTitle}" Text="LOCAL VOLUMES" />
-                </StackPanel>
-
+                <TextBlock Style="{StaticResource PanelHeading}" Text="Local Drives" Margin="0,0,0,10" />
                 <ItemsControl ItemsSource="{Binding Volumes}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:VolumeInfoViewModel}">
-                      <Border Style="{StaticResource MetricWell}" Margin="0,0,0,8">
+                      <Border Style="{StaticResource RecessedStrip}" Padding="12,9" Margin="0,0,0,8">
                         <StackPanel>
-                          <Grid Margin="0,0,0,5">
+                          <Grid Margin="0,0,0,6">
                             <StackPanel Orientation="Horizontal">
-                              <TextBlock Text="{Binding RootPath}" FontFamily="{StaticResource MonoFont}" FontWeight="Bold"
-                                         FontSize="13" Foreground="{StaticResource AmberBright}" Margin="0,0,10,0" />
-                              <TextBlock Text="{Binding FileSystemSummary}" FontFamily="{StaticResource MonoFont}"
-                                         FontSize="11" Foreground="{StaticResource CogTextSecondary}" VerticalAlignment="Center" />
+                              <TextBlock Text="{Binding RootPath}" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold"
+                                         FontSize="13" Foreground="{StaticResource AccentTealBright}" Margin="0,0,10,0" />
+                              <TextBlock Text="{Binding FileSystemSummary}" FontSize="11.5"
+                                         Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
                             </StackPanel>
                             <TextBlock Text="{Binding SpaceDisplay}" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}"
-                                       FontSize="11" Foreground="{StaticResource CogTextPrimary}" VerticalAlignment="Center" />
+                                       FontSize="11.5" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center" />
                           </Grid>
-                          <ProgressBar Style="{StaticResource ForgeProgressBar}" Minimum="0" Maximum="100" Value="{Binding UsedPercent, Mode=OneWay}" />
+                          <ProgressBar Style="{StaticResource CleanProgressBar}" Minimum="0" Maximum="100" Value="{Binding UsedPercent, Mode=OneWay}" />
                         </StackPanel>
                       </Border>
                     </DataTemplate>
@@ -708,33 +621,27 @@
               </StackPanel>
             </Border>
 
-            <!-- Steam Discovery Diagnostics Card -->
-            <Border Style="{StaticResource ForgeCard}">
+            <!-- Steam Discovery Diagnostics -->
+            <Border Style="{StaticResource SurfaceCard}">
               <StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                  <Border Width="3" Height="12" Background="{StaticResource WarningAmber}" CornerRadius="1" Margin="0,0,7,0" />
-                  <TextBlock Style="{StaticResource SectionTitle}" Text="STEAM DISCOVERY DIAGNOSTICS" />
-                </StackPanel>
-
+                <TextBlock Style="{StaticResource PanelHeading}" Text="Steam Discovery Diagnostics" Margin="0,0,0,10" />
                 <ItemsControl ItemsSource="{Binding DiscoveryDiagnostics}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                      <Border Background="{StaticResource ControlWell}" BorderBrush="{StaticResource BorderSteel}"
-                              BorderThickness="1" CornerRadius="4" Padding="9,6" Margin="0,0,0,6">
+                      <Border Style="{StaticResource RecessedStrip}" Padding="10,7" Margin="0,0,0,6">
                         <Grid>
                           <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="78" />
+                            <ColumnDefinition Width="74" />
                             <ColumnDefinition Width="*" />
                           </Grid.ColumnDefinitions>
-                          <Border Grid.Column="0" CornerRadius="3" Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center"
+                          <Border Grid.Column="0" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center"
                                   Background="{Binding Severity, Converter={StaticResource BadgeBg}}">
-                            <TextBlock Text="{Binding Severity}" FontFamily="{StaticResource MonoFont}" FontSize="10" FontWeight="Bold"
+                            <TextBlock Text="{Binding Severity}" FontFamily="{StaticResource MonoFont}" FontSize="10" FontWeight="SemiBold"
                                        Foreground="{Binding Severity, Converter={StaticResource BadgeFg}}" />
                           </Border>
                           <StackPanel Grid.Column="1">
-                            <TextBlock Text="{Binding Code}" FontFamily="{StaticResource MonoFont}" FontSize="10.5" FontWeight="SemiBold"
-                                       Foreground="{StaticResource CogTextPrimary}" />
-                            <TextBlock Text="{Binding Message}" FontSize="11.5" Foreground="{StaticResource CogTextSecondary}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Message}" FontSize="12" Foreground="{StaticResource TextPrimary}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Code}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{StaticResource TextMuted}" />
                           </StackPanel>
                         </Grid>
                       </Border>
@@ -748,13 +655,39 @@
       </Grid>
     </Grid>
 
-    <!-- 4. BOTTOM STATUS BAR -->
-    <Border Grid.Row="3" Style="{StaticResource ForgeWell}" Margin="0,12,0,0" Padding="12,6">
+    <!-- 3. SLIM BOTTOM STATUS & PROGRESS BAR -->
+    <Border Grid.Row="2" Background="{StaticResource TopBarSurface}"
+            BorderBrush="{StaticResource HairlineBorder}" BorderThickness="0,1,0,0"
+            Padding="16,0">
       <Grid>
-        <TextBlock Text="{Binding StatusMessage}" FontFamily="{StaticResource MonoFont}" FontSize="11"
-                   Foreground="{StaticResource CogTextSecondary}" TextTrimming="CharacterEllipsis" Margin="0,0,220,0" />
-        <TextBlock Text="Local-First · Zero Telemetry · MIT" HorizontalAlignment="Right"
-                   FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="{StaticResource CogTextMuted}" />
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" FontSize="11.5"
+                   Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" Margin="0,0,16,0" />
+
+        <!-- Active Operation Progress + Cancel (Shown Only While Running) -->
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0"
+                    Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
+          <TextBlock Text="{Binding ProgressDetail}" FontFamily="{StaticResource MonoFont}" FontSize="10.5"
+                     Foreground="{StaticResource AccentTealBright}" VerticalAlignment="Center"
+                     MaxWidth="260" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
+          <ProgressBar Style="{StaticResource CleanProgressBar}" Width="140" Height="6"
+                       Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}"
+                       VerticalAlignment="Center" Margin="0,0,10,0" />
+          <Button Style="{StaticResource CancelButton}" Content="Cancel"
+                  Command="{Binding CancelOperationCommand}" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Text="{Binding PrivilegeDisplay}" FontSize="11" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" Margin="0,0,10,0" />
+          <TextBlock Text="·" Foreground="{StaticResource TextMuted}" Margin="0,0,10,0" VerticalAlignment="Center" />
+          <TextBlock Text="Local-only · MIT" FontSize="11" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
+        </StackPanel>
       </Grid>
     </Border>
   </Grid>

@@ -32,9 +32,20 @@ public enum RosterSortMode
     MostReclaimed = 3,
 }
 
-public sealed record SortOption(RosterSortMode Mode, string Label);
-public sealed record AlgorithmOption(WofCompressionAlgorithm Algorithm, string Label, string Description);
-public sealed record BackendOption(CompressionBackendKind Backend, string Label, string Description);
+public sealed record SortOption(RosterSortMode Mode, string Label)
+{
+    public override string ToString() => Label;
+}
+
+public sealed record AlgorithmOption(WofCompressionAlgorithm Algorithm, string Label, string Description)
+{
+    public override string ToString() => Label;
+}
+
+public sealed record BackendOption(CompressionBackendKind Backend, string Label, string Description)
+{
+    public override string ToString() => Label;
+}
 
 public sealed class MainWindowViewModel : ObservableObject
 {
@@ -74,16 +85,16 @@ public sealed class MainWindowViewModel : ObservableObject
 
         AlgorithmOptions =
         [
-            new(WofCompressionAlgorithm.Lzx, "LZX (Recommended)", "32 KiB chunks — highest compression ratio"),
-            new(WofCompressionAlgorithm.Xpress16K, "XPRESS16K", "16 KiB chunks — balanced ratio & speed"),
-            new(WofCompressionAlgorithm.Xpress8K, "XPRESS8K", "8 KiB chunks — fast decompression"),
-            new(WofCompressionAlgorithm.Xpress4K, "XPRESS4K", "4 KiB chunks — fastest, lowest ratio"),
+            new(WofCompressionAlgorithm.Lzx, "LZX (Best Ratio)", "32 KiB chunks — smallest footprint, recommended for games"),
+            new(WofCompressionAlgorithm.Xpress16K, "XPRESS16K (Balanced)", "16 KiB chunks — balanced compression and read speed"),
+            new(WofCompressionAlgorithm.Xpress8K, "XPRESS8K (Fast)", "8 KiB chunks — lower CPU overhead on read"),
+            new(WofCompressionAlgorithm.Xpress4K, "XPRESS4K (Fastest)", "4 KiB chunks — lightest CPU overhead, lowest ratio"),
         ];
 
         BackendOptions =
         [
-            new(CompressionBackendKind.WofNative, "WofNative (Direct FSCTL)", "In-process parallel Win32 WOF IOCTLs"),
-            new(CompressionBackendKind.CompactExe, "CompactExe (Supervised)", "Per-file System32 compact.exe fallback"),
+            new(CompressionBackendKind.WofNative, "Native WOF (Fast)", "Direct Win32 WOF IOCTLs with parallel processing"),
+            new(CompressionBackendKind.CompactExe, "compact.exe (Fallback)", "Supervised System32 compact.exe per file"),
         ];
 
         SortOptions =
@@ -142,7 +153,9 @@ public sealed class MainWindowViewModel : ObservableObject
                 OnPropertyChanged(nameof(EngineStatusBadge));
                 OnPropertyChanged(nameof(EngineReady));
                 OnPropertyChanged(nameof(PrivilegeBadge));
+                OnPropertyChanged(nameof(PrivilegeDisplay));
                 OnPropertyChanged(nameof(HeaderSummary));
+                OnPropertyChanged(nameof(CompactHeaderStats));
                 OnPropertyChanged(nameof(AuditLogPathDisplay));
             }
         }
@@ -402,6 +415,14 @@ public sealed class MainWindowViewModel : ObservableObject
     public string PrivilegeBadge => Environment is null
         ? "CHECKING"
         : (Environment.IsElevated ? "ELEVATED ADMIN" : "STANDARD USER");
+
+    public string PrivilegeDisplay => Environment is null
+        ? "Checking..."
+        : (Environment.IsElevated ? "Administrator" : "Standard User");
+
+    public string CompactHeaderStats => InspectedGameCount > 0
+        ? $"{ValidGameCount:N0} installed · {TotalInspectedSavedDisplay} saved"
+        : $"{ValidGameCount:N0} installed · {_lastDiscovery?.Libraries.Count ?? 0} libraries";
 
     public string AuditLogPathDisplay => Environment?.AuditLogPath ?? AuditLogStore.GetDefaultAuditLogPath();
 
@@ -908,6 +929,7 @@ public sealed class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(TotalInspectedSavedBytes));
         OnPropertyChanged(nameof(TotalInspectedSavedDisplay));
         OnPropertyChanged(nameof(HeaderSummary));
+        OnPropertyChanged(nameof(CompactHeaderStats));
     }
 
     private void RaiseCommandStates()
