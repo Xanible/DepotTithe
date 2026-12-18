@@ -9,6 +9,7 @@ namespace DepotTithe.App.ViewModels;
 public sealed class GameListItemViewModel : ObservableObject
 {
     private DirectoryInspectionSummary? _inspection;
+    private CompressibilityEstimate? _estimate;
     private bool _isInspecting;
 
     public GameListItemViewModel(SteamGameEntry entry)
@@ -147,9 +148,67 @@ public sealed class GameListItemViewModel : ObservableObject
         }
     }
 
-    public void ApplyInspection(DirectoryInspectionSummary summary)
+    public CompressibilityEstimate? Estimate
+    {
+        get => _estimate;
+        private set
+        {
+            if (SetProperty(ref _estimate, value))
+            {
+                OnPropertyChanged(nameof(HasEstimate));
+                OnPropertyChanged(nameof(EstimateVerdictBadge));
+                OnPropertyChanged(nameof(EstimateVerdictKind));
+                OnPropertyChanged(nameof(EstimateHeadline));
+                OnPropertyChanged(nameof(EstimateSummary));
+                OnPropertyChanged(nameof(EstimateCoverageDetail));
+            }
+        }
+    }
+
+    public bool HasEstimate => Estimate is not null;
+
+    public string EstimateVerdictBadge => Estimate?.Verdict switch
+    {
+        CompressibilityVerdict.HighPotential => "HIGH POTENTIAL",
+        CompressibilityVerdict.ModeratePotential => "MODERATE",
+        CompressibilityVerdict.LowPotential => "LOW POTENTIAL",
+        CompressibilityVerdict.AlreadyCompressed => "ALREADY WOF",
+        _ => "NO SAMPLE",
+    };
+
+    public string EstimateVerdictKind => Estimate?.Verdict switch
+    {
+        CompressibilityVerdict.HighPotential => "Success",
+        CompressibilityVerdict.AlreadyCompressed => "Success",
+        CompressibilityVerdict.ModeratePotential => "Neutral",
+        CompressibilityVerdict.LowPotential => "Warning",
+        _ => "Neutral",
+    };
+
+    public string EstimateHeadline => Estimate is null
+        ? string.Empty
+        : Estimate.Verdict == CompressibilityVerdict.AlreadyCompressed
+            ? "Already WOF-compressed"
+            : $"~{ByteFormat.FormatBytes(Estimate.EstimatedReclaimableBytes)} est. reclaimable (~{Estimate.EstimatedSavingsPercent:F1}%)";
+
+    public string EstimateSummary => Estimate?.Summary ?? string.Empty;
+
+    public string EstimateCoverageDetail => Estimate is null
+        ? string.Empty
+        : $"Sampled {ByteFormat.FormatBytes(Estimate.SampledBytesRead)} across {Estimate.SampledFileCount:N0} file(s) ({Estimate.CoveragePercent:F1}% byte coverage) in {Estimate.Duration.TotalMilliseconds:F0} ms · Local offline estimate only.";
+
+    public void ApplyInspection(DirectoryInspectionSummary summary, CompressibilityEstimate? estimate = null)
     {
         Inspection = summary;
+        if (estimate is not null)
+        {
+            Estimate = estimate;
+        }
+    }
+
+    public void ApplyEstimate(CompressibilityEstimate estimate)
+    {
+        Estimate = estimate;
     }
 
     private void NotifyInspectionChanged()

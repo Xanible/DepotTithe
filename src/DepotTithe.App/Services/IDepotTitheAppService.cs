@@ -35,6 +35,10 @@ public interface IDepotTitheAppService
         string installPath,
         CancellationToken cancellationToken = default);
 
+    Task<CompressibilityEstimate> EstimateCompressibilityAsync(
+        IReadOnlyList<FileStorageSnapshot> files,
+        CancellationToken cancellationToken = default);
+
     Task<GameOperationPlan> CreatePlanAsync(
         uint appId,
         GameOperationOptions options,

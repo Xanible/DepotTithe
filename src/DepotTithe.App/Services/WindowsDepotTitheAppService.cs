@@ -80,6 +80,11 @@ public sealed class WindowsDepotTitheAppService : IDepotTitheAppService
         CancellationToken cancellationToken = default) =>
         Task.Run(() => _inspector.InspectDirectory(installPath, cancellationToken), cancellationToken);
 
+    public Task<CompressibilityEstimate> EstimateCompressibilityAsync(
+        IReadOnlyList<FileStorageSnapshot> files,
+        CancellationToken cancellationToken = default) =>
+        Task.Run(() => CompressibilityEstimator.Estimate(files, cancellationToken), cancellationToken);
+
     public Task<GameOperationPlan> CreatePlanAsync(
         uint appId,
         GameOperationOptions options,

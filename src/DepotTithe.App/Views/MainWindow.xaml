@@ -374,6 +374,37 @@
                   <ProgressBar Style="{StaticResource ForgeProgressBar}" Minimum="0" Maximum="100"
                                Value="{Binding SelectedGame.CompressedFillPercent, Mode=OneWay}"
                                Foreground="{StaticResource PhosphorGreen}" />
+
+                  <!-- Offline Local Compressibility Estimate Well -->
+                  <Border Margin="0,10,0,0" Style="{StaticResource ForgeWell}"
+                          Visibility="{Binding SelectedGame.HasEstimate, Converter={StaticResource BoolToVis}}">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+
+                      <Border Grid.Column="0" CornerRadius="3" Padding="8,3" Margin="0,0,12,0"
+                              VerticalAlignment="Center"
+                              Background="{Binding SelectedGame.EstimateVerdictKind, Converter={StaticResource BadgeBg}}"
+                              BorderBrush="{StaticResource BorderSteel}" BorderThickness="1">
+                        <TextBlock Text="{Binding SelectedGame.EstimateVerdictBadge}"
+                                   FontFamily="{StaticResource MonoFont}" FontSize="10" FontWeight="Bold"
+                                   Foreground="{Binding SelectedGame.EstimateVerdictKind, Converter={StaticResource BadgeFg}}" />
+                      </Border>
+
+                      <StackPanel Grid.Column="1">
+                        <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="11.5" FontWeight="SemiBold"
+                                   Foreground="{StaticResource CogTextPrimary}"
+                                   Text="{Binding SelectedGame.EstimateHeadline}" />
+                        <TextBlock FontSize="11" Foreground="{StaticResource CogTextSecondary}"
+                                   Text="{Binding SelectedGame.EstimateSummary}" TextWrapping="Wrap" Margin="0,1,0,0" />
+                        <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="10"
+                                   Foreground="{StaticResource CogTextMuted}"
+                                   Text="{Binding SelectedGame.EstimateCoverageDetail}" Margin="0,2,0,0" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
                 </StackPanel>
               </Border>
 
@@ -413,12 +444,15 @@
                     </StackPanel>
                   </Grid>
 
-                  <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                  <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                     <CheckBox Style="{StaticResource ForgeCheckBox}" Content="Skip known incompressible media/archive extensions"
                               IsChecked="{Binding SkipIncompressibleExtensions}" Margin="0,0,22,0" />
                     <CheckBox Style="{StaticResource ForgeCheckBox}" Content="Force re-compression on already-compressed files"
                               IsChecked="{Binding ForceRecompress}" />
                   </StackPanel>
+
+                  <TextBlock Text="Transparent NTFS/WOF compression: games remain directly playable in Steam without decompressing."
+                             FontSize="11" Foreground="{StaticResource CogTextMuted}" Margin="0,0,0,12" />
 
                   <!-- Action Bar -->
                   <Grid>

@@ -226,6 +226,7 @@ internal static class Program
 
         string? steamRoot = GetOptionValue(args, "--steam-root");
         bool skipStorageScan = HasFlag(args, "--no-storage-scan");
+        bool skipEstimate = HasFlag(args, "--no-estimate");
 
         WindowsFileInspector inspector = new();
         WindowsSteamEnvironmentReader steamReader = new(inspector);
@@ -248,19 +249,24 @@ internal static class Program
             return 1;
         }
 
-        List<(SteamGameEntry Game, DirectoryInspectionSummary? Storage)> detailedMatches = [];
+        List<(SteamGameEntry Game, DirectoryInspectionSummary? Storage, CompressibilityEstimate? Estimate)> detailedMatches = [];
         foreach (SteamGameEntry game in matches)
         {
             DirectoryInspectionSummary? storage = null;
+            CompressibilityEstimate? estimate = null;
             if (!skipStorageScan &&
                 game.Status is SteamGameStatus.Valid or SteamGameStatus.DuplicateAppId &&
                 !string.IsNullOrWhiteSpace(game.ResolvedInstallPath) &&
                 !game.IsInstallDirReparsePoint)
             {
                 storage = inspector.InspectDirectory(game.ResolvedInstallPath);
+                if (!skipEstimate)
+                {
+                    estimate = CompressibilityEstimator.Estimate(storage.Files);
+                }
             }
 
-            detailedMatches.Add((game, storage));
+            detailedMatches.Add((game, storage, estimate));
         }
 
         if (jsonOutput)
@@ -287,6 +293,7 @@ internal static class Program
                         m.Storage.SkippedAccessDeniedCount,
                         m.Storage.SkippedOtherCount,
                     },
+                CompressibilityEstimate = m.Estimate,
             });
 
             Console.WriteLine(JsonSerializer.Serialize(new { Found = true, AppId = appId, Matches = jsonMatches }, JsonOptions));
@@ -296,7 +303,7 @@ internal static class Program
         Console.WriteLine($"DepotTithe Game Info — AppID {appId} (Strictly Read-Only)");
         Console.WriteLine("=======================================================");
 
-        foreach ((SteamGameEntry game, DirectoryInspectionSummary? storage) in detailedMatches)
+        foreach ((SteamGameEntry game, DirectoryInspectionSummary? storage, CompressibilityEstimate? estimate) in detailedMatches)
         {
             Console.WriteLine($"Name:                {game.Name}");
             Console.WriteLine($"AppID:               {game.AppId}");
@@ -324,6 +331,15 @@ internal static class Program
                 Console.WriteLine($"  NTFS Classic Compressed:  {storage.NtfsClassicCompressedFileCount:N0}");
                 Console.WriteLine($"  Uncompressed Files:       {storage.UncompressedFileCount:N0}");
                 Console.WriteLine($"  Skipped Entries:          {storage.SkippedEntries.Count:N0} (Reparse={storage.SkippedReparsePointCount}, Hardlinks={storage.SkippedHardLinkCount}, AccessDenied={storage.SkippedAccessDeniedCount}, Other={storage.SkippedOtherCount})");
+
+                if (estimate is not null)
+                {
+                    Console.WriteLine();
+                    Console.WriteLine("Offline Compressibility Estimate (Local Chunk Sample):");
+                    Console.WriteLine($"  Verdict:                  {estimate.Verdict} — {estimate.Summary}");
+                    Console.WriteLine($"  Est. Reclaimable (LZX):   ~{FormatBytes(estimate.EstimatedReclaimableBytes)} (~{estimate.EstimatedSavingsPercent:F1}% of uncompressed bytes)");
+                    Console.WriteLine($"  Sample Coverage:          {FormatBytes(estimate.SampledBytesRead)} read across {estimate.SampledFileCount} file(s) covering {estimate.CoveragePercent:F1}% of uncompressed bytes in {estimate.Duration.TotalMilliseconds:F0} ms");
+                }
             }
 
             if (game.Diagnostics.Count > 0)
@@ -359,14 +375,19 @@ internal static class Program
         GameOperationOptions options = ParseOperationOptions(args, operation);
         GameCompressionCoordinator coordinator = CreateCoordinator(auditLogPath: null);
         GameOperationPlan plan = coordinator.CreatePlan(appId, options, cancellationToken);
+        CompressibilityEstimate? estimate = !HasFlag(args, "--no-estimate") &&
+                                            operation == CompactOperationKind.Compress &&
+                                            plan.PlannedFiles.Count > 0
+            ? CompressibilityEstimator.Estimate(plan.PlannedFiles, cancellationToken)
+            : null;
 
         if (jsonOutput)
         {
-            Console.WriteLine(JsonSerializer.Serialize(SerializePlanSummary(plan), JsonOptions));
+            Console.WriteLine(JsonSerializer.Serialize(new { Plan = SerializePlanSummary(plan), CompressibilityEstimate = estimate }, JsonOptions));
             return plan.CanProceed ? 0 : 1;
         }
 
-        PrintPlan(plan);
+        PrintPlan(plan, estimate);
         return plan.CanProceed ? 0 : 1;
     }
 
@@ -723,7 +744,7 @@ internal static class Program
             TargetLibraryPath: GetOptionValue(args, "--library"));
     }
 
-    private static void PrintPlan(GameOperationPlan plan)
+    private static void PrintPlan(GameOperationPlan plan, CompressibilityEstimate? estimate = null)
     {
         Console.WriteLine($"DepotTithe Dry-Run Plan — {plan.Operation} AppID {plan.RequestedAppId} (Strictly Read-Only)");
         Console.WriteLine("=====================================================================");
@@ -753,6 +774,15 @@ internal static class Program
         Console.WriteLine($"  Current Compressed (API): {FormatBytes(plan.CurrentCompressedBytes)} ({plan.CurrentCompressedBytes:N0} B)");
         Console.WriteLine($"  Current Allocation:       {FormatBytes(plan.CurrentAllocationBytes)} ({plan.CurrentAllocationBytes:N0} B)");
         Console.WriteLine($"  Required Free Headroom:   {FormatBytes(plan.RequiredFreeSpaceBytes)} (Available: {(plan.AvailableFreeSpaceBytes.HasValue ? FormatBytes(plan.AvailableFreeSpaceBytes.Value) : "n/a")})");
+
+        if (estimate is not null)
+        {
+            Console.WriteLine();
+            Console.WriteLine("Offline Compressibility Estimate (Local Chunk Sample):");
+            Console.WriteLine($"  Verdict:                  {estimate.Verdict} — {estimate.Summary}");
+            Console.WriteLine($"  Est. Reclaimable (LZX):   ~{FormatBytes(estimate.EstimatedReclaimableBytes)} (~{estimate.EstimatedSavingsPercent:F1}% of uncompressed bytes)");
+            Console.WriteLine($"  Sample Coverage:          {FormatBytes(estimate.SampledBytesRead)} read across {estimate.SampledFileCount} file(s) covering {estimate.CoveragePercent:F1}% of bytes in {estimate.Duration.TotalMilliseconds:F0} ms");
+        }
     }
 
     private static object SerializePlanSummary(GameOperationPlan plan) => new

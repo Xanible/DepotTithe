@@ -90,6 +90,7 @@ public sealed class MainWindowViewModelTests
         Assert.True(service.LastConfirmedFlag);
         Assert.True(vm.SelectedGame.IsInspected);
         Assert.True(vm.SelectedGame.HasWofCompression);
+        Assert.True(vm.SelectedGame.HasEstimate);
         Assert.True(vm.TotalInspectedSavedBytes > 0);
         Assert.Single(vm.AuditHistory);
     }
@@ -178,6 +179,22 @@ public sealed class MainWindowViewModelTests
 
             VolumeStorageInfo vol = new(@"D:\", "NTFS", 4096, true, 1_000_000_000_000, 500_000_000_000, 500_000_000_000);
             return Task.FromResult(new DirectoryInspectionSummary(installPath, vol, [file], []));
+        }
+
+        public Task<CompressibilityEstimate> EstimateCompressibilityAsync(IReadOnlyList<FileStorageSnapshot> files, CancellationToken cancellationToken = default)
+        {
+            if (_compressedApp100)
+            {
+                return Task.FromResult(new CompressibilityEstimate(
+                    CompressibilityVerdict.AlreadyCompressed,
+                    "All eligible files are already WOF-compressed.",
+                    0, 0, 1.0, 0, 0, 0, 0.0, TimeSpan.FromMilliseconds(5)));
+            }
+
+            return Task.FromResult(new CompressibilityEstimate(
+                CompressibilityVerdict.HighPotential,
+                "High potential (~35.0% est.)",
+                1_000_000_000, 1_000_000_000, 1.0, 1, 262_144, 350_000_000, 0.35, TimeSpan.FromMilliseconds(12)));
         }
 
         public async Task<GameOperationPlan> CreatePlanAsync(uint appId, GameOperationOptions options, CancellationToken cancellationToken = default)

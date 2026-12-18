@@ -410,17 +410,17 @@ public sealed class MainWindowViewModel : ObservableObject
             _lastDiscovery = discovery;
 
             uint? previouslySelectedAppId = SelectedGame?.AppId;
-            Dictionary<uint, DirectoryInspectionSummary> cachedInspections = _allGames
+            Dictionary<uint, (DirectoryInspectionSummary Inspection, CompressibilityEstimate? Estimate)> cachedInspections = _allGames
                 .Where(g => g.Inspection is not null)
-                .ToDictionary(g => g.AppId, g => g.Inspection!);
+                .ToDictionary(g => g.AppId, g => (g.Inspection!, g.Estimate));
 
             _allGames.Clear();
             foreach (SteamGameEntry game in discovery.Games)
             {
                 GameListItemViewModel vm = new(game);
-                if (cachedInspections.TryGetValue(game.AppId, out DirectoryInspectionSummary? prev))
+                if (cachedInspections.TryGetValue(game.AppId, out var prev))
                 {
-                    vm.ApplyInspection(prev);
+                    vm.ApplyInspection(prev.Inspection, prev.Estimate);
                 }
 
                 _allGames.Add(vm);
@@ -475,12 +475,14 @@ public sealed class MainWindowViewModel : ObservableObject
         try
         {
             DirectoryInspectionSummary summary = await _service.InspectGameStorageAsync(game.ResolvedInstallPath, cts.Token).ConfigureAwait(true);
-            game.ApplyInspection(summary);
+            ProgressDetail = $"Sampling offline compressibility for {game.Name}...";
+            CompressibilityEstimate estimate = await _service.EstimateCompressibilityAsync(summary.Files, cts.Token).ConfigureAwait(true);
+            game.ApplyInspection(summary, estimate);
             NotifyTelemetryChanged();
             ApplyRosterFilter(game.AppId);
 
-            StatusMessage = $"Inspected {game.Name}: {summary.TotalEligibleFiles:N0} files, {ByteFormat.FormatBytes(summary.TotalCompressedSizeBytes)} compressed / {ByteFormat.FormatBytes(summary.TotalLogicalSizeBytes)} logical ({summary.WofCompressedFileCount:N0} WOF).";
-            ProgressDetail = $"Inspection complete for {game.Name}.";
+            StatusMessage = $"Inspected {game.Name}: {summary.TotalEligibleFiles:N0} files, {ByteFormat.FormatBytes(summary.TotalCompressedSizeBytes)} compressed / {ByteFormat.FormatBytes(summary.TotalLogicalSizeBytes)} logical · Est. additional savings: ~{ByteFormat.FormatBytes(estimate.EstimatedReclaimableBytes)} (~{estimate.EstimatedSavingsPercent:F1}%).";
+            ProgressDetail = $"Inspection & offline estimate complete for {game.Name}.";
             ProgressPercent = 100;
         }
         catch (OperationCanceledException)
@@ -514,6 +516,12 @@ public sealed class MainWindowViewModel : ObservableObject
             GameOperationOptions options = BuildOptions(operation, game);
             GameOperationPlan plan = await _service.CreatePlanAsync(game.AppId, options, cts.Token).ConfigureAwait(true);
             ApplyPlan(plan);
+
+            if (operation == CompactOperationKind.Compress && plan.PlannedFiles.Count > 0)
+            {
+                CompressibilityEstimate estimate = await _service.EstimateCompressibilityAsync(plan.PlannedFiles, cts.Token).ConfigureAwait(true);
+                game.ApplyEstimate(estimate);
+            }
 
             StatusMessage = plan.CanProceed
                 ? $"Dry-run {operation} plan ready for {game.Name}: {plan.PlannedActionFileCount:N0} file(s) planned."
@@ -597,7 +605,8 @@ public sealed class MainWindowViewModel : ObservableObject
 
             // Re-inspect post-operation state and reload local audit log.
             DirectoryInspectionSummary updated = await _service.InspectGameStorageAsync(game.ResolvedInstallPath, cts.Token).ConfigureAwait(true);
-            game.ApplyInspection(updated);
+            CompressibilityEstimate updatedEstimate = await _service.EstimateCompressibilityAsync(updated.Files, cts.Token).ConfigureAwait(true);
+            game.ApplyInspection(updated, updatedEstimate);
             NotifyTelemetryChanged();
             ApplyRosterFilter(game.AppId);
             await LoadHistoryInternalAsync(cts.Token).ConfigureAwait(true);
